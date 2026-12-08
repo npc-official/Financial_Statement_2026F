@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>社團財務報表儀表板 | 歷年財務流水分析</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-alt: #f9fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --indigo: #4f46e5;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .title-block h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .title-block p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+    }
+
+    /* Filter Panel */
+    .filter-panel {
+      margin-bottom: 20px;
+    }
+    .filter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .filter-header h2 {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+    }
+    .filter-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: var(--surface-alt); border-color: #cbd5e1; }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field select,
+    .field input[type="date"],
+    .field input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.88rem;
+      background: var(--surface-alt);
+      color: var(--text);
+      outline: none;
+    }
+    .field select:focus,
+    .field input:focus {
+      border-color: var(--primary);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      align-items: center;
+    }
+    .quick-pills span.label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .pill {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill:hover { border-color: var(--primary); color: var(--primary); }
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .kpi-income .kpi-value { color: var(--green); }
+    .kpi-expense .kpi-value { color: var(--red); }
+    .kpi-balance .kpi-value { color: var(--primary); }
+
+    /* Charts */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 980px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .chart-card-head h3 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .chart-wrap {
+      position: relative;
+      height: 330px;
+    }
+
+    .charts-subgrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 900px) {
+      .charts-subgrid { grid-template-columns: 1fr; }
+    }
+
+    /* Table */
+    .table-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .table-head h3 { margin: 0; font-size: 1rem; font-weight: 700; }
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      min-width: 920px;
+    }
+    thead th {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    thead th:hover { color: var(--text); }
+    tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+    tbody tr:hover { background: #f8fafc; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .amt-pos { color: var(--green); font-weight: 700; }
+    .amt-neg { color: var(--red); font-weight: 700; }
+    .amt-zero { color: var(--muted); }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--primary-soft);
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .tag-term {
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .tag-transfer {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .page-btns { display: flex; gap: 6px; align-items: center; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-block">
+        <h1>社團歷年財務報表儀表板</h1>
+        <p>支援依屆別、期間、專案類別與關鍵字即時篩選，向社員呈現收支與專案營收情形</p>
+      </div>
+      <div class="meta-badges">
+        <span class="badge" id="sourceBadge">資料來源：歷年財務流水.xlsx</span>
+        <span class="badge" id="updatedBadge">產生時間：2026-12-08 22:06</span>
+      </div>
+    </header>
+
+    <!-- 篩選器區塊 -->
+    <section class="card filter-panel">
+      <div class="filter-header">
+        <h2>篩選條件</h2>
+        <div class="filter-actions">
+          <button class="btn" id="resetBtn" type="button">重設篩選</button>
+          <button class="btn btn-primary" id="exportCsvBtn" type="button">匯出篩選結果 CSV</button>
+        </div>
+      </div>
+
+      <div class="filter-grid">
+        <div class="field">
+          <label for="termFilter">屆別</label>
+          <select id="termFilter">
+            <option value="ALL">全部屆別</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="yearFilter">年度</label>
+          <select id="yearFilter">
+            <option value="ALL">全部年度</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="startDate">起始日期</label>
+          <input type="date" id="startDate" />
+        </div>
+        <div class="field">
+          <label for="endDate">結束日期</label>
+          <input type="date" id="endDate" />
+        </div>
+        <div class="field">
+          <label for="projectFilter">專案 / 活動類別</label>
+          <select id="projectFilter">
+            <option value="ALL">全部專案類別</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="txTypeFilter">收支類型</label>
+          <select id="txTypeFilter">
+            <option value="ALL">全部交易</option>
+            <option value="OPERATIONAL">實質收支（排除內部調撥與期初）</option>
+            <option value="income">僅看收入</option>
+            <option value="expense">僅看支出</option>
+            <option value="transfer">僅看內部調撥</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="searchInput">關鍵字搜尋（項目 / 對象 / 負責人）</label>
+          <input type="text" id="searchInput" placeholder="例如：茶會、MLCC、講師費、社費" />
+        </div>
+      </div>
+
+      <div class="quick-pills" id="projectPills">
+        <span class="label">快速切換專案：</span>
+      </div>
+    </section>
+
+    <!-- KPI 指標 -->
+    <section class="kpi-grid">
+      <div class="card kpi-card kpi-income">
+        <div class="kpi-label">篩選期間總收入</div>
+        <div class="kpi-value" id="kpiIncome">$0</div>
+        <div class="kpi-sub" id="kpiIncomeSub">0 筆收入</div>
+      </div>
+      <div class="card kpi-card kpi-expense">
+        <div class="kpi-label">篩選期間總支出</div>
+        <div class="kpi-value" id="kpiExpense">$0</div>
+        <div class="kpi-sub" id="kpiExpenseSub">0 筆支出</div>
+      </div>
+      <div class="card kpi-card" id="kpiNetCard">
+        <div class="kpi-label">期間淨收支（損益）</div>
+        <div class="kpi-value" id="kpiNet">$0</div>
+        <div class="kpi-sub" id="kpiNetSub">收入減支出</div>
+      </div>
+      <div class="card kpi-card kpi-balance">
+        <div class="kpi-label">區間末總結餘</div>
+        <div class="kpi-value" id="kpiBalance">$0</div>
+        <div class="kpi-sub" id="kpiBalanceSub">現鈔 $0 ＋ 帳戶 $0</div>
+      </div>
+    </section>
+
+    <!-- 主要趨勢圖 + 專案營收分析 -->
+    <section class="charts-grid">
+      <div class="card">
+        <div class="chart-card-head">
+          <h3>收支與結餘趨勢</h3>
+          <div class="seg-group" id="trendGranularity">
+            <button class="seg-btn active" data-mode="term" type="button">按屆別</button>
+            <button class="seg-btn" data-mode="year" type="button">按年度</button>
+            <button class="seg-btn" data-mode="month" type="button">按月份</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chart-card-head">
+          <h3>專案 / 活動收支比較</h3>
+          <span style="font-size: 0.78rem; color: var(--muted);">點擊項目可快速篩選</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="projectChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 次要分析圖 -->
+    <section class="charts-subgrid">
+      <div class="card">
+        <div class="chart-card-head">
+          <h3>收入來源結構</h3>
+        </div>
+        <div class="chart-wrap" style="height: 280px;">
+          <canvas id="sourceChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chart-card-head">
+          <h3>資金通路與期末資產配置</h3>
+        </div>
+        <div class="chart-wrap" style="height: 280px;">
+          <canvas id="assetChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 交易明細表 -->
+    <section class="card">
+      <div class="table-head">
+        <h3>交易明細表 <span id="tableCount" style="color: var(--muted); font-weight: 500; font-size: 0.88rem;"></span></h3>
+        <div style="font-size: 0.82rem; color: var(--muted);">點擊欄位標題可排序</div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="date">日期 ↕</th>
+              <th data-sort="term">屆別</th>
+              <th data-sort="project">專案類別</th>
+              <th data-sort="item">項目</th>
+              <th data-sort="method">金流方式</th>
+              <th data-sort="person">負責人</th>
+              <th data-sort="netDelta" class="num">收支金額 ↕</th>
+              <th data-sort="cashBalance" class="num">現鈔結餘</th>
+              <th data-sort="acctBalance" class="num">帳戶結餘</th>
+              <th data-sort="totalBalance" class="num">總結餘</th>
+            </tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <div id="pageInfo">第 1 頁</div>
+        <div class="page-btns">
+          <button class="btn" id="prevPageBtn" type="button">上一頁</button>
+          <button class="btn" id="nextPageBtn" type="button">下一頁</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const RAW_DATA = [{"id": 1, "date": "2016-05-23", "year": "2016", "month": "2016-05", "term": "創社準備期 (第0屆)", "item": "上一學期餘額", "project": "期初與校正", "method": "財務計算", "person": "洪晟毅", "counterparty": "<-上屆結清", "txType": "opening", "fundingSource": "其他收入/退款", "cashDelta": 34200, "acctDelta": 0, "netDelta": 34200, "income": 0, "expense": 0, "cashBalance": 34200, "acctBalance": 0, "totalBalance": 34200}, {"id": 2, "date": "2016-05-30", "year": "2016", "month": "2016-05", "term": "創社準備期 (第0屆)", "item": "補助: 第五屆 ITSA 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->張浚宏->張浚宏", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -607, "acctDelta": 0, "netDelta": -607, "income": 0, "expense": 607, "cashBalance": 33593, "acctBalance": 0, "totalBalance": 33593}, {"id": 3, "date": "2016-05-30", "year": "2016", "month": "2016-05", "term": "創社準備期 (第0屆)", "item": "補助: 第五屆 ITSA 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->詹智德->詹智德、洪晟毅、曾雋淼、陳晏羲", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1480, "acctDelta": 0, "netDelta": -1480, "income": 0, "expense": 1480, "cashBalance": 32113, "acctBalance": 0, "totalBalance": 32113}, {"id": 4, "date": "2016-05-31", "year": "2016", "month": "2016-05", "term": "創社準備期 (第0屆)", "item": "補助: 第五屆 ITSA 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->曾雋淼->曾雋淼", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -220, "acctDelta": 0, "netDelta": -220, "income": 0, "expense": 220, "cashBalance": 31893, "acctBalance": 0, "totalBalance": 31893}, {"id": 5, "date": "2016-06-17", "year": "2016", "month": "2016-06", "term": "創社準備期 (第0屆)", "item": "補助: 第一屆全國科技大專院校程式競賽 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->傅意茹->傅意茹", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -790, "acctDelta": 0, "netDelta": -790, "income": 0, "expense": 790, "cashBalance": 31103, "acctBalance": 0, "totalBalance": 31103}, {"id": 6, "date": "2016-06-19", "year": "2016", "month": "2016-06", "term": "創社準備期 (第0屆)", "item": "補助: 第一屆全國科技大專院校程式競賽 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->詹智德->詹智德、陳晏羲", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1034, "acctDelta": 0, "netDelta": -1034, "income": 0, "expense": 1034, "cashBalance": 30069, "acctBalance": 0, "totalBalance": 30069}, {"id": 7, "date": "2016-07-02", "year": "2016", "month": "2016-07", "term": "創社準備期 (第0屆)", "item": "補助: 第一屆全國科技大專院校程式競賽 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->傅智德->詹智德、陳晏羲、傅意茹", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1110, "acctDelta": 0, "netDelta": -1110, "income": 0, "expense": 1110, "cashBalance": 28959, "acctBalance": 0, "totalBalance": 28959}, {"id": 8, "date": "2016-07-02", "year": "2016", "month": "2016-07", "term": "創社準備期 (第0屆)", "item": "補助: 第一屆全國科技大專院校程式競賽 住宿費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->詹智德->詹智德、陳晏羲", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -600, "acctDelta": 0, "netDelta": -600, "income": 0, "expense": 600, "cashBalance": 28359, "acctBalance": 0, "totalBalance": 28359}, {"id": 9, "date": "2016-09-24", "year": "2016", "month": "2016-09", "term": "創社準備期 (第0屆)", "item": "補助: ACM-ICPC Tsukuba 日本賽", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->詹智德->詹智德、陳晏羲、傅意茹", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -15000, "acctDelta": 0, "netDelta": -15000, "income": 0, "expense": 15000, "cashBalance": 13359, "acctBalance": 0, "totalBalance": 13359}, {"id": 10, "date": "2016-10-13", "year": "2016", "month": "2016-10", "term": "創社準備期 (第0屆)", "item": "補助: ACM-ICPC 2016 中壢站 報名費(含住宿費)", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->詹智德->詹智德、陳晏羲、傅意茹", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -4500, "acctDelta": 0, "netDelta": -4500, "income": 0, "expense": 4500, "cashBalance": 8859, "acctBalance": 0, "totalBalance": 8859}, {"id": 11, "date": "2017-06-06", "year": "2017", "month": "2017-06", "term": "創社準備期 (第0屆)", "item": "天降經費", "project": "學校與外部補助", "method": "現金", "person": "洪晟毅", "counterparty": "<-??????", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 21000, "acctDelta": 0, "netDelta": 21000, "income": 21000, "expense": 0, "cashBalance": 29859, "acctBalance": 0, "totalBalance": 29859}, {"id": 12, "date": "2017-06-16", "year": "2017", "month": "2017-06", "term": "創社準備期 (第0屆)", "item": "期末聚餐", "project": "社聚與活動", "method": "現金", "person": "洪晟毅", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1420, "acctDelta": 0, "netDelta": -1420, "income": 0, "expense": 1420, "cashBalance": 28439, "acctBalance": 0, "totalBalance": 28439}, {"id": 13, "date": "2017-08-30", "year": "2017", "month": "2017-08", "term": "第1屆", "item": "補助: 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->姚韋辰", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1440, "acctDelta": 0, "netDelta": -1440, "income": 0, "expense": 1440, "cashBalance": 26999, "acctBalance": 0, "totalBalance": 26999}, {"id": 14, "date": "2017-08-31", "year": "2017", "month": "2017-08", "term": "第1屆", "item": "補助: 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->梁皓鈞", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1440, "acctDelta": 0, "netDelta": -1440, "income": 0, "expense": 1440, "cashBalance": 25559, "acctBalance": 0, "totalBalance": 25559}, {"id": 15, "date": "2017-09-01", "year": "2017", "month": "2017-09", "term": "第1屆", "item": "補助: 車馬費", "project": "競賽補助", "method": "現金", "person": "洪晟毅", "counterparty": "->張浚宏", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -150, "acctDelta": 0, "netDelta": -150, "income": 0, "expense": 150, "cashBalance": 25409, "acctBalance": 0, "totalBalance": 25409}, {"id": 16, "date": "2017-10-01", "year": "2017", "month": "2017-10", "term": "第1屆", "item": "經費移轉手續費", "project": "內部調撥", "method": "現金", "person": "洪晟毅", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -15, "acctDelta": 0, "netDelta": -15, "income": 0, "expense": 15, "cashBalance": 25394, "acctBalance": 0, "totalBalance": 25394}, {"id": 17, "date": "2017-10-01", "year": "2017", "month": "2017-10", "term": "第1屆", "item": "經費帳戶移轉", "project": "期初與校正", "method": "現金", "person": "林政龍", "counterparty": "<-洪晟毅", "txType": "zero", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": 0, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 25394, "acctBalance": 0, "totalBalance": 25394}, {"id": 18, "date": "2017-10-06", "year": "2017", "month": "2017-10", "term": "第1屆", "item": "迎新花費", "project": "新生茶會與社博", "method": "現金", "person": "林政龍", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -4000, "acctDelta": 0, "netDelta": -4000, "income": 0, "expense": 4000, "cashBalance": 21394, "acctBalance": 0, "totalBalance": 21394}, {"id": 19, "date": "2017-11-03", "year": "2017", "month": "2017-11", "term": "第1屆", "item": "補助：ACM-ICPC 2017 台灣賽報名費", "project": "競賽補助", "method": "現金", "person": "林政龍", "counterparty": "->張浚宏->張浚宏", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2500, "acctDelta": 0, "netDelta": -2500, "income": 0, "expense": 2500, "cashBalance": 18894, "acctBalance": 0, "totalBalance": 18894}, {"id": 20, "date": "2017-11-10", "year": "2017", "month": "2017-11", "term": "第1屆", "item": "補助：ACM-ICPC 2017 台灣賽車馬費", "project": "競賽補助", "method": "現金", "person": "林政龍", "counterparty": "->張浚宏->張浚宏、曾雋淼、姚韋辰", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2640, "acctDelta": 0, "netDelta": -2640, "income": 0, "expense": 2640, "cashBalance": 16254, "acctBalance": 0, "totalBalance": 16254}, {"id": 21, "date": "2018-02-01", "year": "2018", "month": "2018-02", "term": "第1屆", "item": "經費帳戶移轉", "project": "期初與校正", "method": "現金", "person": "姚韋辰", "counterparty": "<-林政龍", "txType": "zero", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": 0, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 16254, "acctBalance": 0, "totalBalance": 16254}, {"id": 22, "date": "2018-03-13", "year": "2018", "month": "2018-03", "term": "第1屆", "item": "Java 社課保證金", "project": "社費與保證金", "method": "現金", "person": "姚韋辰", "counterparty": "<-聽眾(19人)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 5700, "acctDelta": 0, "netDelta": 5700, "income": 5700, "expense": 0, "cashBalance": 21954, "acctBalance": 0, "totalBalance": 21954}, {"id": 23, "date": "2018-03-13", "year": "2018", "month": "2018-03", "term": "第1屆", "item": "Android 社課保證金", "project": "社費與保證金", "method": "現金", "person": "姚韋辰", "counterparty": "<-聽眾(14人)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 4200, "acctDelta": 0, "netDelta": 4200, "income": 4200, "expense": 0, "cashBalance": 26154, "acctBalance": 0, "totalBalance": 26154}, {"id": 24, "date": "2018-03-15", "year": "2018", "month": "2018-03", "term": "第1屆", "item": "Python 社課保證金", "project": "社費與保證金", "method": "現金", "person": "姚韋辰", "counterparty": "<-聽眾(12人)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 3600, "acctDelta": 0, "netDelta": 3600, "income": 3600, "expense": 0, "cashBalance": 29754, "acctBalance": 0, "totalBalance": 29754}, {"id": 25, "date": "2018-04-03", "year": "2018", "month": "2018-04", "term": "第1屆", "item": "指導老師贊助", "project": "學校與外部補助", "method": "現金", "person": "姚韋辰", "counterparty": "<-資工系 劉傳銘 教授", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 8000, "acctDelta": 0, "netDelta": 8000, "income": 8000, "expense": 0, "cashBalance": 37754, "acctBalance": 0, "totalBalance": 37754}, {"id": 26, "date": "2018-06-05", "year": "2018", "month": "2018-06", "term": "第1屆", "item": "Java 社課保證金退還", "project": "社費與保證金", "method": "現金", "person": "姚韋辰", "counterparty": "->聽眾(9人)", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2700, "acctDelta": 0, "netDelta": -2700, "income": 0, "expense": 2700, "cashBalance": 35054, "acctBalance": 0, "totalBalance": 35054}, {"id": 27, "date": "2018-06-05", "year": "2018", "month": "2018-06", "term": "第1屆", "item": "Android 社課保證金退還", "project": "社費與保證金", "method": "現金", "person": "姚韋辰", "counterparty": "->聽眾(8人)", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2400, "acctDelta": 0, "netDelta": -2400, "income": 0, "expense": 2400, "cashBalance": 32654, "acctBalance": 0, "totalBalance": 32654}, {"id": 28, "date": "2018-06-07", "year": "2018", "month": "2018-06", "term": "第1屆", "item": "Python 社課保證金退還", "project": "社費與保證金", "method": "現金", "person": "姚韋辰", "counterparty": "->聽眾(3人)", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -900, "acctDelta": 0, "netDelta": -900, "income": 0, "expense": 900, "cashBalance": 31754, "acctBalance": 0, "totalBalance": 31754}, {"id": 29, "date": "2018-07-05", "year": "2018", "month": "2018-07", "term": "第1屆", "item": "補助：第三屆全國科技大專校院程式競賽車馬費", "project": "競賽補助", "method": "現金", "person": "姚韋辰", "counterparty": "->姚韋辰、洪堯煬、曾雋淼", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -4500, "acctDelta": 0, "netDelta": -4500, "income": 0, "expense": 4500, "cashBalance": 27254, "acctBalance": 0, "totalBalance": 27254}, {"id": 30, "date": "2018-09-01", "year": "2018", "month": "2018-09", "term": "第2屆", "item": "經費帳戶移轉", "project": "期初與校正", "method": "現金", "person": "蔡政賓", "counterparty": "<-姚韋辰", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 8000, "acctDelta": 0, "netDelta": 8000, "income": 8000, "expense": 0, "cashBalance": 35254, "acctBalance": 0, "totalBalance": 35254}, {"id": 31, "date": "2018-09-10", "year": "2018", "month": "2018-09", "term": "第2屆", "item": "社團網域", "project": "網域與開發服務", "method": "現金", "person": "蔡政賓", "counterparty": "->http://gandi.net/", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -368, "acctDelta": 0, "netDelta": -368, "income": 0, "expense": 368, "cashBalance": 34886, "acctBalance": 0, "totalBalance": 34886}, {"id": 32, "date": "2018-09-24", "year": "2018", "month": "2018-09", "term": "第2屆", "item": "迎新茶會", "project": "新生茶會與社博", "method": "現金", "person": "蔡政賓", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3566, "acctDelta": 0, "netDelta": -3566, "income": 0, "expense": 3566, "cashBalance": 31320, "acctBalance": 0, "totalBalance": 31320}, {"id": 33, "date": "2018-10-15", "year": "2018", "month": "2018-10", "term": "第2屆", "item": "新立存款帳戶", "project": "內部調撥", "method": "存款", "person": "蔡政賓", "counterparty": "->郵局", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": -100, "acctDelta": 100, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 31220, "acctBalance": 100, "totalBalance": 31320}, {"id": 34, "date": "2018-10-30", "year": "2018", "month": "2018-10", "term": "第2屆", "item": "台新跨行轉入", "project": "內部調撥", "method": "匯款", "person": "蔡政賓", "counterparty": "<-8881003867467", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": -3689, "acctDelta": 3689, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 27531, "acctBalance": 3789, "totalBalance": 31320}, {"id": 35, "date": "2018-10-30", "year": "2018", "month": "2018-10", "term": "第2屆", "item": "台新跨行轉入", "project": "內部調撥", "method": "匯款", "person": "蔡政賓", "counterparty": "<-8881003867467", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": -20252, "acctDelta": 20252, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 7279, "acctBalance": 24041, "totalBalance": 31320}, {"id": 36, "date": "2018-11-01", "year": "2018", "month": "2018-11", "term": "第2屆", "item": "現金提款", "project": "內部調撥", "method": "現金", "person": "陳季宏", "counterparty": "->蔡政賓", "txType": "transfer", "fundingSource": "社員入社/匯款", "cashDelta": 721, "acctDelta": -721, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 8000, "acctBalance": 23320, "totalBalance": 31320}, {"id": 37, "date": "2018-12-21", "year": "2018", "month": "2018-12", "term": "第2屆", "item": "郵局利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<-郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 7, "netDelta": 7, "income": 7, "expense": 0, "cashBalance": 8000, "acctBalance": 23327, "totalBalance": 31327}, {"id": 38, "date": "2019-03-05", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "社團經費", "project": "其他項目", "method": "現金", "person": "陳季宏", "counterparty": "<-??????", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 15175, "acctDelta": 0, "netDelta": 15175, "income": 15175, "expense": 0, "cashBalance": 23175, "acctBalance": 23327, "totalBalance": 46502}, {"id": 39, "date": "2019-03-05", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "MLCC海報", "project": "社課與講座", "method": "現金", "person": "陳季宏", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2000, "acctDelta": 0, "netDelta": -2000, "income": 0, "expense": 2000, "cashBalance": 21175, "acctBalance": 23327, "totalBalance": 44502}, {"id": 40, "date": "2019-03-05", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "期初大會飲料", "project": "社辦設備與耗材", "method": "現金", "person": "陳季宏", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -246, "acctDelta": 0, "netDelta": -246, "income": 0, "expense": 246, "cashBalance": 20929, "acctBalance": 23327, "totalBalance": 44256}, {"id": 41, "date": "2019-03-11", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "陳季宏", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 21429, "acctBalance": 23327, "totalBalance": 44756}, {"id": 42, "date": "2019-03-19", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "陳季宏", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 22429, "acctBalance": 23327, "totalBalance": 45756}, {"id": 43, "date": "2019-03-19", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "講師費用", "project": "社課與講座", "method": "現金", "person": "陳季宏", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -400, "acctDelta": 0, "netDelta": -400, "income": 0, "expense": 400, "cashBalance": 22029, "acctBalance": 23327, "totalBalance": 45356}, {"id": 44, "date": "2019-03-25", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "陳季宏", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 22529, "acctBalance": 23327, "totalBalance": 45856}, {"id": 45, "date": "2019-03-26", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "非社員社課", "project": "社課與講座", "method": "現金", "person": "陳季宏", "counterparty": "<-??????", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 800, "acctDelta": 0, "netDelta": 800, "income": 800, "expense": 0, "cashBalance": 23329, "acctBalance": 23327, "totalBalance": 46656}, {"id": 46, "date": "2019-03-26", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "陳季宏", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 23829, "acctBalance": 23327, "totalBalance": 47156}, {"id": 47, "date": "2019-03-26", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "講師費用", "project": "社課與講座", "method": "現金", "person": "陳季宏", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -400, "acctDelta": 0, "netDelta": -400, "income": 0, "expense": 400, "cashBalance": 23429, "acctBalance": 23327, "totalBalance": 46756}, {"id": 48, "date": "2019-03-30", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "MLCC獎品", "project": "社課與講座", "method": "現金", "person": "陳季宏", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -290, "acctDelta": 0, "netDelta": -290, "income": 0, "expense": 290, "cashBalance": 23139, "acctBalance": 23327, "totalBalance": 46466}, {"id": 49, "date": "2019-03-30", "year": "2019", "month": "2019-03", "term": "第2屆", "item": "MLCC海報銷核", "project": "社課與講座", "method": "現金", "person": "陳季宏", "counterparty": "<-??????", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 2000, "acctDelta": 0, "netDelta": 2000, "income": 2000, "expense": 0, "cashBalance": 25139, "acctBalance": 23327, "totalBalance": 48466}, {"id": 50, "date": "2019-04-08", "year": "2019", "month": "2019-04", "term": "第2屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "陳季宏", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 26139, "acctBalance": 23327, "totalBalance": 49466}, {"id": 51, "date": "2019-04-09", "year": "2019", "month": "2019-04", "term": "第2屆", "item": "MLCC海報", "project": "社課與講座", "method": "現金", "person": "陳季宏", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2000, "acctDelta": 0, "netDelta": -2000, "income": 0, "expense": 2000, "cashBalance": 24139, "acctBalance": 23327, "totalBalance": 47466}, {"id": 52, "date": "2019-04-10", "year": "2019", "month": "2019-04", "term": "第2屆", "item": "社服", "project": "其他項目", "method": "現金", "person": "陳季宏", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -10000, "acctDelta": 0, "netDelta": -10000, "income": 0, "expense": 10000, "cashBalance": 14139, "acctBalance": 23327, "totalBalance": 37466}, {"id": 53, "date": "2019-04-23", "year": "2019", "month": "2019-04", "term": "第2屆", "item": "郵局領錢", "project": "內部調撥", "method": "現金", "person": "陳季宏", "counterparty": "<-社團帳戶", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": 15000, "acctDelta": -15000, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 29139, "acctBalance": 8327, "totalBalance": 37466}, {"id": 54, "date": "2019-05-02", "year": "2019", "month": "2019-05", "term": "第2屆", "item": "提轉會兌", "project": "其他項目", "method": "匯款", "person": "陳季宏", "counterparty": "->8081322132297", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -2860, "netDelta": -2860, "income": 0, "expense": 2860, "cashBalance": 29139, "acctBalance": 5467, "totalBalance": 34606}, {"id": 55, "date": "2019-06-06", "year": "2019", "month": "2019-06", "term": "第2屆", "item": "華南跨行轉入", "project": "其他項目", "method": "匯款", "person": "陳季宏", "counterparty": "<-0137200000499", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 0, "acctDelta": 15400, "netDelta": 15400, "income": 15400, "expense": 0, "cashBalance": 29139, "acctBalance": 20867, "totalBalance": 50006}, {"id": 56, "date": "2019-06-21", "year": "2019", "month": "2019-06", "term": "第2屆", "item": "郵局利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<-郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 19, "netDelta": 19, "income": 19, "expense": 0, "cashBalance": 29139, "acctBalance": 20886, "totalBalance": 50025}, {"id": 57, "date": "2019-07-01", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "財務清點(2019/04/10~2019/07/01資料遺失)", "project": "期初與校正", "method": "財務計算", "person": "雅淑", "counterparty": "<-陳季宏", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -33913, "acctDelta": 0, "netDelta": -33913, "income": 0, "expense": 33913, "cashBalance": -4774, "acctBalance": 20886, "totalBalance": 16112}, {"id": 58, "date": "2019-07-03", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "Badge證件套", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "->書田書局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -252, "acctDelta": 0, "netDelta": -252, "income": 0, "expense": 252, "cashBalance": -5026, "acctBalance": 20886, "totalBalance": 15860}, {"id": 59, "date": "2019-07-03", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "Badgege掛帶", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "->書田書局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -270, "acctDelta": 0, "netDelta": -270, "income": 0, "expense": 270, "cashBalance": -5296, "acctBalance": 20886, "totalBalance": 15590}, {"id": 60, "date": "2019-07-04", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "名牌影印", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "->聯彩有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -100, "acctDelta": 0, "netDelta": -100, "income": 0, "expense": 100, "cashBalance": -5396, "acctBalance": 20886, "totalBalance": 15490}, {"id": 61, "date": "2019-07-06", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "MLCC4-海報", "project": "社課與講座", "method": "現金", "person": "雅淑", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -500, "acctDelta": 0, "netDelta": -500, "income": 0, "expense": 500, "cashBalance": -5896, "acctBalance": 20886, "totalBalance": 14990}, {"id": 62, "date": "2019-07-09", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "計程車", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "->林顯明自營計程車行", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -180, "acctDelta": 0, "netDelta": -180, "income": 0, "expense": 180, "cashBalance": -6076, "acctBalance": 20886, "totalBalance": 14810}, {"id": 63, "date": "2019-07-10", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "統聯", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "->ibon->統聯客運", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -420, "acctDelta": 0, "netDelta": -420, "income": 0, "expense": 420, "cashBalance": -6496, "acctBalance": 20886, "totalBalance": 14390}, {"id": 64, "date": "2019-07-11", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "高鐵票", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "->姚韋辰->台灣高鐵(x8)", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -5560, "acctDelta": 0, "netDelta": -5560, "income": 0, "expense": 5560, "cashBalance": -12056, "acctBalance": 20886, "totalBalance": 8830}, {"id": 65, "date": "2019-07-20", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "MLCC4-便當", "project": "社課與講座", "method": "現金", "person": "雅淑", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -5600, "acctDelta": 0, "netDelta": -5600, "income": 0, "expense": 5600, "cashBalance": -17656, "acctBalance": 20886, "totalBalance": 3230}, {"id": 66, "date": "2019-07-20", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "MLCC飲料", "project": "社課與講座", "method": "現金", "person": "雅淑", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1350, "acctDelta": 0, "netDelta": -1350, "income": 0, "expense": 1350, "cashBalance": -19006, "acctBalance": 20886, "totalBalance": 1880}, {"id": 67, "date": "2019-07-20", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "MLCC下午茶", "project": "社課與講座", "method": "現金", "person": "雅淑", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1120, "acctDelta": 0, "netDelta": -1120, "income": 0, "expense": 1120, "cashBalance": -20126, "acctBalance": 20886, "totalBalance": 760}, {"id": 68, "date": "2019-07-20", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "MLCC獎品", "project": "社課與講座", "method": "現金", "person": "雅淑", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -306, "acctDelta": 0, "netDelta": -306, "income": 0, "expense": 306, "cashBalance": -20432, "acctBalance": 20886, "totalBalance": 454}, {"id": 69, "date": "2019-07-20", "year": "2019", "month": "2019-07", "term": "第2屆", "item": "衛生紙", "project": "社辦設備與耗材", "method": "現金", "person": "雅淑", "counterparty": "->??????", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -186, "acctDelta": 0, "netDelta": -186, "income": 0, "expense": 186, "cashBalance": -20618, "acctBalance": 20886, "totalBalance": 268}, {"id": 70, "date": "2019-08-05", "year": "2019", "month": "2019-08", "term": "第2屆", "item": "資策會經費", "project": "其他項目", "method": "匯款", "person": "雅淑", "counterparty": "<-0137200000499<-資策會", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 0, "acctDelta": 11300, "netDelta": 11300, "income": 11300, "expense": 0, "cashBalance": -20618, "acctBalance": 32186, "totalBalance": 11568}, {"id": 71, "date": "2019-09-05", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "社博飲料", "project": "新生茶會與社博", "method": "現金", "person": "雅淑", "counterparty": "->大潤發中崙店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -552, "acctDelta": 0, "netDelta": -552, "income": 0, "expense": 552, "cashBalance": -21170, "acctBalance": 32186, "totalBalance": 11016}, {"id": 72, "date": "2019-09-10", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "電風扇", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "->24941832 樂購蝦皮股份有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1240, "acctDelta": 0, "netDelta": -1240, "income": 0, "expense": 1240, "cashBalance": -22410, "acctBalance": 32186, "totalBalance": 9776}, {"id": 73, "date": "2019-09-13", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "新生茶會禮品", "project": "新生茶會與社博", "method": "現金", "person": "雅淑", "counterparty": "->墊腳石書店許昌店(藍信圖書股份有限公司)", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -357, "acctDelta": 0, "netDelta": -357, "income": 0, "expense": 357, "cashBalance": -22767, "acctBalance": 32186, "totalBalance": 9419}, {"id": 74, "date": "2019-09-16", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "提款", "project": "內部調撥", "method": "提款", "person": "雅淑", "counterparty": "<-帳戶", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": 15000, "acctDelta": -15000, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": -7767, "acctBalance": 17186, "totalBalance": 9419}, {"id": 75, "date": "2019-09-17", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "新生茶會PIZZA", "project": "新生茶會與社博", "method": "現金", "person": "雅淑", "counterparty": "->Pizza Hut", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -5037, "acctDelta": 0, "netDelta": -5037, "income": 0, "expense": 5037, "cashBalance": -12804, "acctBalance": 17186, "totalBalance": 4382}, {"id": 76, "date": "2019-09-17", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 24000, "acctDelta": 0, "netDelta": 24000, "income": 24000, "expense": 0, "cashBalance": 11196, "acctBalance": 17186, "totalBalance": 28382}, {"id": 77, "date": "2019-09-20", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2000, "acctDelta": 0, "netDelta": 2000, "income": 2000, "expense": 0, "cashBalance": 13196, "acctBalance": 17186, "totalBalance": 30382}, {"id": 78, "date": "2019-09-20", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 400, "acctDelta": 0, "netDelta": 400, "income": 400, "expense": 0, "cashBalance": 13596, "acctBalance": 17186, "totalBalance": 30782}, {"id": 79, "date": "2019-09-23", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 14596, "acctBalance": 17186, "totalBalance": 31782}, {"id": 80, "date": "2019-09-28", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "全k珍珠板", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "->墊腳石書店重南店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -68, "acctDelta": 0, "netDelta": -68, "income": 0, "expense": 68, "cashBalance": 14528, "acctBalance": 17186, "totalBalance": 31714}, {"id": 81, "date": "2019-09-28", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "板擦", "project": "社辦設備與耗材", "method": "現金", "person": "雅淑", "counterparty": "->墊腳石書店重南店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -88, "acctDelta": 0, "netDelta": -88, "income": 0, "expense": 88, "cashBalance": 14440, "acctBalance": 17186, "totalBalance": 31626}, {"id": 82, "date": "2019-09-28", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "白板筆墨水", "project": "社辦設備與耗材", "method": "現金", "person": "雅淑", "counterparty": "->墊腳石書店重南店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -162, "acctDelta": 0, "netDelta": -162, "income": 0, "expense": 162, "cashBalance": 14278, "acctBalance": 17186, "totalBalance": 31464}, {"id": 83, "date": "2019-09-29", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 5000, "acctDelta": 0, "netDelta": 5000, "income": 5000, "expense": 0, "cashBalance": 19278, "acctBalance": 17186, "totalBalance": 36464}, {"id": 84, "date": "2019-09-29", "year": "2019", "month": "2019-09", "term": "第3屆", "item": "社課", "project": "社課與講座", "method": "現金", "person": "雅淑", "counterparty": "<-非社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 450, "acctDelta": 0, "netDelta": 450, "income": 450, "expense": 0, "cashBalance": 19728, "acctBalance": 17186, "totalBalance": 36914}, {"id": 85, "date": "2019-10-01", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 20228, "acctBalance": 17186, "totalBalance": 37414}, {"id": 86, "date": "2019-10-02", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社服", "project": "其他項目", "method": "現金匯款", "person": "雅淑", "counterparty": "->郵局->思齊科技有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -10000, "acctDelta": 0, "netDelta": -10000, "income": 0, "expense": 10000, "cashBalance": 10228, "acctBalance": 17186, "totalBalance": 27414}, {"id": 87, "date": "2019-10-02", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社服現金郵政跨行匯款手續費", "project": "內部調撥", "method": "現金", "person": "雅淑", "counterparty": "->郵局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -30, "acctDelta": 0, "netDelta": -30, "income": 0, "expense": 30, "cashBalance": 10198, "acctBalance": 17186, "totalBalance": 27384}, {"id": 88, "date": "2019-10-02", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社費存入郵局", "project": "內部調撥", "method": "現金", "person": "郵局", "counterparty": "<-郵局<-", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": -13700, "acctDelta": 13700, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": -3502, "acctBalance": 30886, "totalBalance": 27384}, {"id": 89, "date": "2019-10-03", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社課", "project": "社課與講座", "method": "現金", "person": "雅淑", "counterparty": "<-非社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 300, "acctDelta": 0, "netDelta": 300, "income": 300, "expense": 0, "cashBalance": -3202, "acctBalance": 30886, "totalBalance": 27684}, {"id": 90, "date": "2019-10-03", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": -2702, "acctBalance": 30886, "totalBalance": 28184}, {"id": 91, "date": "2019-10-05", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "all pass 糖", "project": "社聚與活動", "method": "現金", "person": "雅淑", "counterparty": "", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2575, "acctDelta": 0, "netDelta": -2575, "income": 0, "expense": 2575, "cashBalance": -5277, "acctBalance": 30886, "totalBalance": 25609}, {"id": 92, "date": "2019-10-05", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "包裝紙", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -164, "acctDelta": 0, "netDelta": -164, "income": 0, "expense": 164, "cashBalance": -5441, "acctBalance": 30886, "totalBalance": 25445}, {"id": 93, "date": "2019-10-06", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": -4941, "acctBalance": 30886, "totalBalance": 25945}, {"id": 94, "date": "2019-10-08", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": -4441, "acctBalance": 30886, "totalBalance": 26445}, {"id": 95, "date": "2019-10-09", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "Wifi雲端複合機", "project": "其他項目", "method": "現金", "person": "雅淑", "counterparty": "", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1763, "acctDelta": 0, "netDelta": -1763, "income": 0, "expense": 1763, "cashBalance": -6204, "acctBalance": 30886, "totalBalance": 24682}, {"id": 96, "date": "2019-10-11", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "all pass 糖", "project": "社聚與活動", "method": "現金", "person": "雅淑", "counterparty": "", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 100, "acctDelta": 0, "netDelta": 100, "income": 100, "expense": 0, "cashBalance": -6104, "acctBalance": 30886, "totalBalance": 24782}, {"id": 97, "date": "2019-10-17", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1500, "acctDelta": 0, "netDelta": 1500, "income": 1500, "expense": 0, "cashBalance": -4604, "acctBalance": 30886, "totalBalance": 26282}, {"id": 98, "date": "2019-10-17", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社課", "project": "社課與講座", "method": "現金", "person": "雅淑", "counterparty": "<-非社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 300, "acctDelta": 0, "netDelta": 300, "income": 300, "expense": 0, "cashBalance": -4304, "acctBalance": 30886, "totalBalance": 26582}, {"id": 99, "date": "2019-10-23", "year": "2019", "month": "2019-10", "term": "第3屆", "item": "社費", "project": "社費與保證金", "method": "現金", "person": "雅淑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 400, "acctDelta": 0, "netDelta": 400, "income": 400, "expense": 0, "cashBalance": -3904, "acctBalance": 30886, "totalBalance": 26982}, {"id": 100, "date": "2019-12-21", "year": "2019", "month": "2019-12", "term": "第3屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<=郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 28, "netDelta": 28, "income": 28, "expense": 0, "cashBalance": -3904, "acctBalance": 30914, "totalBalance": 27010}, {"id": 101, "date": "2019-12-28", "year": "2019", "month": "2019-12", "term": "第3屆", "item": "委發款項(郵局存摺記載項目)", "project": "其他項目", "method": "郵局內部操作", "person": "郵局", "counterparty": "<=委發款項", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 3600, "netDelta": 3600, "income": 3600, "expense": 0, "cashBalance": -3904, "acctBalance": 34514, "totalBalance": 30610}, {"id": 102, "date": "2020-03-23", "year": "2020", "month": "2020-03", "term": "第3屆", "item": "跨行轉入", "project": "其他項目", "method": "郵局內部操作", "person": "郵局", "counterparty": "<=(002)8881008395758", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 0, "acctDelta": 4000, "netDelta": 4000, "income": 4000, "expense": 0, "cashBalance": -3904, "acctBalance": 38514, "totalBalance": 34610}, {"id": 103, "date": "2020-06-18", "year": "2020", "month": "2020-06", "term": "第4屆", "item": "前一學期結餘", "project": "期初與校正", "method": "財務計算", "person": "林天佑", "counterparty": "<-上屆結清", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 6148, "acctDelta": 0, "netDelta": 6148, "income": 6148, "expense": 0, "cashBalance": 2244, "acctBalance": 38514, "totalBalance": 40758}, {"id": 104, "date": "2020-06-21", "year": "2020", "month": "2020-06", "term": "第4屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<=郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 32, "netDelta": 32, "income": 32, "expense": 0, "cashBalance": 2244, "acctBalance": 38546, "totalBalance": 40790}, {"id": 105, "date": "2020-06-24", "year": "2020", "month": "2020-06", "term": "第4屆", "item": "新社員：張正春(電機系副教授)", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-張正春", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 2744, "acctBalance": 38546, "totalBalance": 41290}, {"id": 106, "date": "2020-08-04", "year": "2020", "month": "2020-08", "term": "第4屆", "item": "保證金", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "->學生會", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1000, "acctDelta": 0, "netDelta": -1000, "income": 0, "expense": 1000, "cashBalance": 1744, "acctBalance": 38546, "totalBalance": 40290}, {"id": 107, "date": "2020-08-04", "year": "2020", "month": "2020-08", "term": "第4屆", "item": "Mr.Coding 網域年費", "project": "網域與開發服務", "method": "現金", "person": "林天佑", "counterparty": "->林天佑->Gandi.net", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -307, "acctDelta": 0, "netDelta": -307, "income": 0, "expense": 307, "cashBalance": 1437, "acctBalance": 38546, "totalBalance": 39983}, {"id": 108, "date": "2020-08-11", "year": "2020", "month": "2020-08", "term": "第4屆", "item": "送舊社團代收", "project": "社聚與活動", "method": "現金", "person": "林天佑", "counterparty": "<-當日參與者(非大四)<-共7人", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2200, "acctDelta": 0, "netDelta": 2200, "income": 2200, "expense": 0, "cashBalance": 3637, "acctBalance": 38546, "totalBalance": 42183}, {"id": 109, "date": "2020-08-21", "year": "2020", "month": "2020-08", "term": "第4屆", "item": "ACM ICPC 比賽贊助", "project": "學校與外部補助", "method": "郵局帳號劃撥", "person": "陳季紅", "counterparty": "->黃詩洳", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -3170, "netDelta": -3170, "income": 0, "expense": 3170, "cashBalance": 3637, "acctBalance": 35376, "totalBalance": 39013}, {"id": 110, "date": "2020-08-21", "year": "2020", "month": "2020-08", "term": "第4屆", "item": "送舊支出", "project": "社聚與活動", "method": "郵局帳號劃撥", "person": "陳季紅", "counterparty": "->張洸銘->燒肉殿", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -7166, "netDelta": -7166, "income": 0, "expense": 7166, "cashBalance": 3637, "acctBalance": 28210, "totalBalance": 31847}, {"id": 111, "date": "2020-08-21", "year": "2020", "month": "2020-08", "term": "第4屆", "item": "廣告觸控筆訂製費用", "project": "其他項目", "method": "郵局帳號劃撥", "person": "陳季紅", "counterparty": "->林天佑->創藝企業社", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -2230, "netDelta": -2230, "income": 0, "expense": 2230, "cashBalance": 3637, "acctBalance": 25980, "totalBalance": 29617}, {"id": 112, "date": "2020-08-21", "year": "2020", "month": "2020-08", "term": "第4屆", "item": "郵局匯款手續費", "project": "內部調撥", "method": "現金", "person": "陳季紅", "counterparty": "->陳季紅->中華郵政局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -30, "acctDelta": 0, "netDelta": -30, "income": 0, "expense": 30, "cashBalance": 3607, "acctBalance": 25980, "totalBalance": 29587}, {"id": 113, "date": "2020-08-28", "year": "2020", "month": "2020-08", "term": "第4屆", "item": "社團官網續約年費", "project": "網域與開發服務", "method": "現金", "person": "林天佑", "counterparty": "->林天佑->Gandi.net", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -554, "acctDelta": 0, "netDelta": -554, "income": 0, "expense": 554, "cashBalance": 3053, "acctBalance": 25980, "totalBalance": 29033}, {"id": 114, "date": "2020-09-14", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "社博主題海報影印費", "project": "新生茶會與社博", "method": "現金", "person": "林天佑", "counterparty": "->曾兆和", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -400, "acctDelta": 0, "netDelta": -400, "income": 0, "expense": 400, "cashBalance": 2653, "acctBalance": 25980, "totalBalance": 28633}, {"id": 115, "date": "2020-09-20", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "社辦垃圾桶和垃圾袋", "project": "其他項目", "method": "現金", "person": "林天佑", "counterparty": "->胡紹宇->五金店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -310, "acctDelta": 0, "netDelta": -310, "income": 0, "expense": 310, "cashBalance": 2343, "acctBalance": 25980, "totalBalance": 28323}, {"id": 116, "date": "2020-09-20", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "保證金收回", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-學生會", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 3343, "acctBalance": 25980, "totalBalance": 29323}, {"id": 117, "date": "2020-09-20", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "108學年度社團評鑑第三名獎金", "project": "其他項目", "method": "現金", "person": "林天佑", "counterparty": "<-學校", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 4343, "acctBalance": 25980, "totalBalance": 30323}, {"id": 118, "date": "2020-09-20", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "茶會零食", "project": "新生茶會與社博", "method": "現金", "person": "林天佑", "counterparty": "->胡紹宇->大潤發", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1191, "acctDelta": 0, "netDelta": -1191, "income": 0, "expense": 1191, "cashBalance": 3152, "acctBalance": 25980, "totalBalance": 29132}, {"id": 119, "date": "2020-09-22", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-新社員(們)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 19600, "acctDelta": 0, "netDelta": 19600, "income": 19600, "expense": 0, "cashBalance": 22752, "acctBalance": 25980, "totalBalance": 48732}, {"id": 120, "date": "2020-09-22", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "社費現鈔封存", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "->封存區", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -17100, "acctDelta": 0, "netDelta": -17100, "income": 0, "expense": 17100, "cashBalance": 5652, "acctBalance": 25980, "totalBalance": 31632}, {"id": 121, "date": "2020-09-26", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-新社員(們)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2500, "acctDelta": 0, "netDelta": 2500, "income": 2500, "expense": 0, "cashBalance": 8152, "acctBalance": 25980, "totalBalance": 34132}, {"id": 122, "date": "2020-09-26", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "大潤發採購", "project": "社辦設備與耗材", "method": "郵局帳號劃撥", "person": "林天佑", "counterparty": "->張洸銘->大潤發", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1374, "acctDelta": 0, "netDelta": -1374, "income": 0, "expense": 1374, "cashBalance": 6778, "acctBalance": 25980, "totalBalance": 32758}, {"id": 123, "date": "2020-09-28", "year": "2020", "month": "2020-09", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-新社員(們)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 7278, "acctBalance": 25980, "totalBalance": 33258}, {"id": 124, "date": "2020-10-09", "year": "2020", "month": "2020-10", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-新社員(們)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 3000, "acctDelta": 0, "netDelta": 3000, "income": 3000, "expense": 0, "cashBalance": 10278, "acctBalance": 25980, "totalBalance": 36258}, {"id": 125, "date": "2020-10-21", "year": "2020", "month": "2020-10", "term": "第4屆", "item": "2020茶會禮品", "project": "新生茶會與社博", "method": "現金", "person": "林天佑", "counterparty": "->林天佑->PChome, Shopee", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1028, "acctDelta": 0, "netDelta": -1028, "income": 0, "expense": 1028, "cashBalance": 9250, "acctBalance": 25980, "totalBalance": 35230}, {"id": 126, "date": "2020-10-21", "year": "2020", "month": "2020-10", "term": "第4屆", "item": "講師麥克風", "project": "社辦設備與耗材", "method": "現金", "person": "林天佑", "counterparty": "->張洸銘", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1800, "acctDelta": 0, "netDelta": -1800, "income": 0, "expense": 1800, "cashBalance": 7450, "acctBalance": 25980, "totalBalance": 33430}, {"id": 127, "date": "2020-10-21", "year": "2020", "month": "2020-10", "term": "第4屆", "item": "帳戶更名工本費", "project": "內部調撥", "method": "郵局內務", "person": "林天佑", "counterparty": "->郵局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -50, "netDelta": -50, "income": 0, "expense": 50, "cashBalance": 7450, "acctBalance": 25930, "totalBalance": 33380}, {"id": 128, "date": "2020-10-21", "year": "2020", "month": "2020-10", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-新社員(們)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 6000, "acctDelta": 0, "netDelta": 6000, "income": 6000, "expense": 0, "cashBalance": 13450, "acctBalance": 25930, "totalBalance": 39380}, {"id": 129, "date": "2020-11-03", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "歐趴糖", "project": "社聚與活動", "method": "現金", "person": "林天佑", "counterparty": "->四季紅->大潤發", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -561, "acctDelta": 0, "netDelta": -561, "income": 0, "expense": 561, "cashBalance": 12889, "acctBalance": 25930, "totalBalance": 38819}, {"id": 130, "date": "2020-11-06", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "社服", "project": "其他項目", "method": "電匯", "person": "林天佑", "counterparty": "->大學城有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -14250, "netDelta": -14250, "income": 0, "expense": 14250, "cashBalance": 12889, "acctBalance": 11680, "totalBalance": 24569}, {"id": 131, "date": "2020-11-16", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "社烤器材", "project": "其他項目", "method": "現金", "person": "林天佑", "counterparty": "->張洸銘->大潤發", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1212, "acctDelta": 0, "netDelta": -1212, "income": 0, "expense": 1212, "cashBalance": 11677, "acctBalance": 11680, "totalBalance": 23357}, {"id": 132, "date": "2020-11-18", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "社烤食材及部分器材", "project": "其他項目", "method": "現金", "person": "林天佑", "counterparty": "->四季紅->大潤發", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -4011, "acctDelta": 0, "netDelta": -4011, "income": 0, "expense": 4011, "cashBalance": 7666, "acctBalance": 11680, "totalBalance": 19346}, {"id": 133, "date": "2020-11-18", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "社烤社員繳款(共13人)", "project": "其他項目", "method": "現金", "person": "林天佑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2600, "acctDelta": 0, "netDelta": 2600, "income": 2600, "expense": 0, "cashBalance": 10266, "acctBalance": 11680, "totalBalance": 21946}, {"id": 134, "date": "2020-11-18", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 3500, "acctDelta": 0, "netDelta": 3500, "income": 3500, "expense": 0, "cashBalance": 13766, "acctBalance": 11680, "totalBalance": 25446}, {"id": 135, "date": "2020-11-24", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "Unity 社課講師費(1)", "project": "社課與講座", "method": "現金", "person": "胡紹宇", "counterparty": "->胡紹宇->江紀武", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -4815, "acctDelta": 0, "netDelta": -4815, "income": 0, "expense": 4815, "cashBalance": 8951, "acctBalance": 11680, "totalBalance": 20631}, {"id": 136, "date": "2020-11-24", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "社烤社員繳款(共4人)", "project": "其他項目", "method": "現金", "person": "林天佑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 800, "acctDelta": 0, "netDelta": 800, "income": 800, "expense": 0, "cashBalance": 9751, "acctBalance": 11680, "totalBalance": 21431}, {"id": 137, "date": "2020-11-24", "year": "2020", "month": "2020-11", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10251, "acctBalance": 11680, "totalBalance": 21931}, {"id": 138, "date": "2020-12-07", "year": "2020", "month": "2020-12", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10751, "acctBalance": 11680, "totalBalance": 22431}, {"id": 139, "date": "2020-12-07", "year": "2020", "month": "2020-12", "term": "第4屆", "item": "烤肉計程車費", "project": "其他項目", "method": "現金", "person": "林天佑", "counterparty": "->四季紅->台灣大車隊", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -260, "acctDelta": 0, "netDelta": -260, "income": 0, "expense": 260, "cashBalance": 10491, "acctBalance": 11680, "totalBalance": 22171}, {"id": 140, "date": "2020-12-15", "year": "2020", "month": "2020-12", "term": "第4屆", "item": "Unity 社課押金收入", "project": "社課與講座", "method": "現金", "person": "林天佑", "counterparty": "<-學員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 3200, "acctDelta": 0, "netDelta": 3200, "income": 3200, "expense": 0, "cashBalance": 13691, "acctBalance": 11680, "totalBalance": 25371}, {"id": 141, "date": "2020-12-15", "year": "2020", "month": "2020-12", "term": "第4屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "林天佑", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 14191, "acctBalance": 11680, "totalBalance": 25871}, {"id": 142, "date": "2020-12-18", "year": "2020", "month": "2020-12", "term": "第4屆", "item": "委發款項(郵局存摺記載項目)", "project": "其他項目", "method": "郵局內部操作", "person": "郵局", "counterparty": "<=臺北科大", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 7902, "netDelta": 7902, "income": 7902, "expense": 0, "cashBalance": 14191, "acctBalance": 19582, "totalBalance": 33773}, {"id": 143, "date": "2020-12-21", "year": "2020", "month": "2020-12", "term": "第4屆", "item": "Unity 社課講師費(2)", "project": "社課與講座", "method": "電匯", "person": "林天佑", "counterparty": "->胡紹宇->江紀武", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -4815, "acctDelta": 0, "netDelta": -4815, "income": 0, "expense": 4815, "cashBalance": 9376, "acctBalance": 19582, "totalBalance": 28958}, {"id": 144, "date": "2020-12-21", "year": "2020", "month": "2020-12", "term": "第4屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<=郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 16, "netDelta": 16, "income": 16, "expense": 0, "cashBalance": 9376, "acctBalance": 19598, "totalBalance": 28974}, {"id": 145, "date": "2021-06-21", "year": "2021", "month": "2021-06", "term": "第4屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<=郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 14, "netDelta": 14, "income": 14, "expense": 0, "cashBalance": 9376, "acctBalance": 19612, "totalBalance": 28988}, {"id": 146, "date": "2021-08-27", "year": "2021", "month": "2021-08", "term": "第5屆", "item": "財務移交總結餘校正", "project": "期初與校正", "method": "財務計算", "person": "黃彥崴", "counterparty": "->張洸銘->零食費", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2123, "acctDelta": 0, "netDelta": -2123, "income": 0, "expense": 2123, "cashBalance": 7253, "acctBalance": 19612, "totalBalance": 26865}, {"id": 147, "date": "2021-08-27", "year": "2021", "month": "2021-08", "term": "第5屆", "item": "社團網域年費", "project": "網域與開發服務", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->gandi.net", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -615, "acctDelta": 0, "netDelta": -615, "income": 0, "expense": 615, "cashBalance": 6638, "acctBalance": 19612, "totalBalance": 26250}, {"id": 148, "date": "2021-08-27", "year": "2021", "month": "2021-08", "term": "第5屆", "item": "保證金", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "->學生會", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1000, "acctDelta": 0, "netDelta": -1000, "income": 0, "expense": 1000, "cashBalance": 5638, "acctBalance": 19612, "totalBalance": 25250}, {"id": 149, "date": "2021-09-30", "year": "2021", "month": "2021-09", "term": "第5屆", "item": "酒精噴霧器", "project": "其他項目", "method": "現金", "person": "黃彥崴", "counterparty": "->黃漢軒->打工處", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1450, "acctDelta": 0, "netDelta": -1450, "income": 0, "expense": 1450, "cashBalance": 4188, "acctBalance": 19612, "totalBalance": 23800}, {"id": 150, "date": "2021-09-30", "year": "2021", "month": "2021-09", "term": "第5屆", "item": "茶會零食", "project": "新生茶會與社博", "method": "信用卡", "person": "黃彥崴", "counterparty": "→黃彥崴→Momo", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1723, "acctDelta": 0, "netDelta": -1723, "income": 0, "expense": 1723, "cashBalance": 2465, "acctBalance": 19612, "totalBalance": 22077}, {"id": 151, "date": "2021-10-12", "year": "2021", "month": "2021-10", "term": "第5屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 5000, "acctDelta": 0, "netDelta": 5000, "income": 5000, "expense": 0, "cashBalance": 7465, "acctBalance": 19612, "totalBalance": 27077}, {"id": 152, "date": "2021-10-13", "year": "2021", "month": "2021-10", "term": "第5屆", "item": "零食(王子麵)", "project": "社辦設備與耗材", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->家樂福", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -180, "acctDelta": 0, "netDelta": -180, "income": 0, "expense": 180, "cashBalance": 7285, "acctBalance": 19612, "totalBalance": 26897}, {"id": 153, "date": "2021-10-13", "year": "2021", "month": "2021-10", "term": "第5屆", "item": "二聯單", "project": "社辦設備與耗材", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->518雜貨店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -85, "acctDelta": 0, "netDelta": -85, "income": 0, "expense": 85, "cashBalance": 7200, "acctBalance": 19612, "totalBalance": 26812}, {"id": 154, "date": "2021-10-17", "year": "2021", "month": "2021-10", "term": "第5屆", "item": "印刷費", "project": "其他項目", "method": "現金", "person": "黃彥崴", "counterparty": "<-社員", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -178, "acctDelta": 0, "netDelta": -178, "income": 0, "expense": 178, "cashBalance": 7022, "acctBalance": 19612, "totalBalance": 26634}, {"id": 155, "date": "2021-10-19", "year": "2021", "month": "2021-10", "term": "第5屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 11500, "acctDelta": 0, "netDelta": 11500, "income": 11500, "expense": 0, "cashBalance": 18522, "acctBalance": 19612, "totalBalance": 38134}, {"id": 156, "date": "2021-10-26", "year": "2021", "month": "2021-10", "term": "第5屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 10500, "acctDelta": 0, "netDelta": 10500, "income": 10500, "expense": 0, "cashBalance": 29022, "acctBalance": 19612, "totalBalance": 48634}, {"id": 157, "date": "2021-10-26", "year": "2021", "month": "2021-10", "term": "第5屆", "item": "社課收費", "project": "社課與講座", "method": "現金", "person": "黃彥崴", "counterparty": "<-非社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 150, "acctDelta": 0, "netDelta": 150, "income": 150, "expense": 0, "cashBalance": 29172, "acctBalance": 19612, "totalBalance": 48784}, {"id": 158, "date": "2021-11-03", "year": "2021", "month": "2021-11", "term": "第5屆", "item": "保證金退還", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "<-學生會", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 30172, "acctBalance": 19612, "totalBalance": 49784}, {"id": 159, "date": "2021-11-03", "year": "2021", "month": "2021-11", "term": "第5屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2500, "acctDelta": 0, "netDelta": 2500, "income": 2500, "expense": 0, "cashBalance": 32672, "acctBalance": 19612, "totalBalance": 52284}, {"id": 160, "date": "2021-11-03", "year": "2021", "month": "2021-11", "term": "第5屆", "item": "歐趴糖購入", "project": "社聚與活動", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->大潤發", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -685, "acctDelta": 0, "netDelta": -685, "income": 0, "expense": 685, "cashBalance": 31987, "acctBalance": 19612, "totalBalance": 51599}, {"id": 161, "date": "2021-11-03", "year": "2021", "month": "2021-11", "term": "第5屆", "item": "歐趴糖包裝", "project": "社聚與活動", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->寶雅", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -47, "acctDelta": 0, "netDelta": -47, "income": 0, "expense": 47, "cashBalance": 31940, "acctBalance": 19612, "totalBalance": 51552}, {"id": 162, "date": "2021-11-05", "year": "2021", "month": "2021-11", "term": "第5屆", "item": "更換印鑑", "project": "內部調撥", "method": "郵局內部操作", "person": "郵局", "counterparty": "->郵局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -50, "netDelta": -50, "income": 0, "expense": 50, "cashBalance": 31940, "acctBalance": 19562, "totalBalance": 51502}, {"id": 163, "date": "2021-11-23", "year": "2021", "month": "2021-11", "term": "第5屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 32940, "acctBalance": 19562, "totalBalance": 52502}, {"id": 164, "date": "2021-11-30", "year": "2021", "month": "2021-11", "term": "第5屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2000, "acctDelta": 0, "netDelta": 2000, "income": 2000, "expense": 0, "cashBalance": 34940, "acctBalance": 19562, "totalBalance": 54502}, {"id": 165, "date": "2021-12-14", "year": "2021", "month": "2021-12", "term": "第5屆", "item": "社課收費", "project": "社課與講座", "method": "現金", "person": "黃彥崴", "counterparty": "<-非社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 300, "acctDelta": 0, "netDelta": 300, "income": 300, "expense": 0, "cashBalance": 35240, "acctBalance": 19562, "totalBalance": 54802}, {"id": 166, "date": "2021-12-21", "year": "2021", "month": "2021-12", "term": "第5屆", "item": "便條貼", "project": "其他項目", "method": "現金", "person": "黃彥崴", "counterparty": "->黃漢軒->7-11", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -27, "acctDelta": 0, "netDelta": -27, "income": 0, "expense": 27, "cashBalance": 35213, "acctBalance": 19562, "totalBalance": 54775}, {"id": 167, "date": "2021-12-21", "year": "2021", "month": "2021-12", "term": "第5屆", "item": "聖誕交換禮物", "project": "其他項目", "method": "現金", "person": "黃彥崴", "counterparty": "->黃漢軒->天瓏書局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -452, "acctDelta": 0, "netDelta": -452, "income": 0, "expense": 452, "cashBalance": 34761, "acctBalance": 19562, "totalBalance": 54323}, {"id": 168, "date": "2021-12-21", "year": "2021", "month": "2021-12", "term": "第5屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<=郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 12, "netDelta": 12, "income": 12, "expense": 0, "cashBalance": 34761, "acctBalance": 19574, "totalBalance": 54335}, {"id": 169, "date": "2021-12-23", "year": "2021", "month": "2021-12", "term": "第5屆", "item": "社費存入銀行", "project": "內部調撥", "method": "現金", "person": "郵局", "counterparty": "<-郵局", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": -27000, "acctDelta": 27000, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 7761, "acctBalance": 46574, "totalBalance": 54335}, {"id": 170, "date": "2022-01-04", "year": "2022", "month": "2022-01", "term": "第5屆", "item": "CTF Challenge獎金", "project": "其他項目", "method": "現金", "person": "黃彥崴", "counterparty": "->張洸銘", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -600, "acctDelta": 0, "netDelta": -600, "income": 0, "expense": 600, "cashBalance": 7161, "acctBalance": 46574, "totalBalance": 53735}, {"id": 171, "date": "2022-01-05", "year": "2022", "month": "2022-01", "term": "第5屆", "item": "GDSC活動補助費", "project": "其他項目", "method": "郵局內部操作", "person": "黃彥崴", "counterparty": "<-百創整合行銷有限公司", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 0, "acctDelta": 1903, "netDelta": 1903, "income": 1903, "expense": 0, "cashBalance": 7161, "acctBalance": 48477, "totalBalance": 55638}, {"id": 172, "date": "2022-02-22", "year": "2022", "month": "2022-02", "term": "第5屆", "item": "入社費", "project": "社費與保證金", "method": "郵局內部操作", "person": "黃彥崴", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 0, "acctDelta": 500, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 7161, "acctBalance": 48977, "totalBalance": 56138}, {"id": 173, "date": "2022-03-02", "year": "2022", "month": "2022-03", "term": "第5屆", "item": "購入HDMI轉VGA轉接頭", "project": "其他項目", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->今華電子", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -280, "acctDelta": 0, "netDelta": -280, "income": 0, "expense": 280, "cashBalance": 6881, "acctBalance": 48977, "totalBalance": 55858}, {"id": 174, "date": "2022-04-19", "year": "2022", "month": "2022-04", "term": "第5屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃彥崴", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 7381, "acctBalance": 48977, "totalBalance": 56358}, {"id": 175, "date": "2022-04-26", "year": "2022", "month": "2022-04", "term": "第5屆", "item": "App Developer年費", "project": "其他項目", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->App Developer", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3400, "acctDelta": 0, "netDelta": -3400, "income": 0, "expense": 3400, "cashBalance": 3981, "acctBalance": 48977, "totalBalance": 52958}, {"id": 176, "date": "2022-06-18", "year": "2022", "month": "2022-06", "term": "第5屆", "item": "儲備幹部Party披薩", "project": "社聚與活動", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->必勝客", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2165, "acctDelta": 0, "netDelta": -2165, "income": 0, "expense": 2165, "cashBalance": 1816, "acctBalance": 48977, "totalBalance": 50793}, {"id": 177, "date": "2022-06-18", "year": "2022", "month": "2022-06", "term": "第5屆", "item": "儲備幹部Party飲料", "project": "社聚與活動", "method": "現金", "person": "黃彥崴", "counterparty": "->黃彥崴->可不可", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -883, "acctDelta": 0, "netDelta": -883, "income": 0, "expense": 883, "cashBalance": 933, "acctBalance": 48977, "totalBalance": 49910}, {"id": 178, "date": "2022-09-29", "year": "2022", "month": "2022-09", "term": "第6屆", "item": "財務移交總結餘校正", "project": "期初與校正", "method": "財務計算", "person": "黃彥崴", "counterparty": "清點帳務表", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 550, "acctDelta": -11, "netDelta": 539, "income": 539, "expense": 0, "cashBalance": 1483, "acctBalance": 48966, "totalBalance": 50449}, {"id": 179, "date": "2022-09-29", "year": "2022", "month": "2022-09", "term": "第6屆", "item": "社團網域年費", "project": "網域與開發服務", "method": "現金", "person": "程邦博", "counterparty": "->曾紘遠->gandi.net", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -615, "acctDelta": 0, "netDelta": -615, "income": 0, "expense": 615, "cashBalance": 868, "acctBalance": 48966, "totalBalance": 49834}, {"id": 180, "date": "2022-09-29", "year": "2022", "month": "2022-09", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 21500, "acctDelta": 0, "netDelta": 21500, "income": 21500, "expense": 0, "cashBalance": 22368, "acctBalance": 48966, "totalBalance": 71334}, {"id": 181, "date": "2022-09-29", "year": "2022", "month": "2022-09", "term": "第6屆", "item": "茶會零食", "project": "新生茶會與社博", "method": "現金", "person": "程邦博", "counterparty": "->曾紘遠->家樂福", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1758, "acctDelta": 0, "netDelta": -1758, "income": 0, "expense": 1758, "cashBalance": 20610, "acctBalance": 48966, "totalBalance": 69576}, {"id": 182, "date": "2022-09-29", "year": "2022", "month": "2022-09", "term": "第6屆", "item": "名片", "project": "其他項目", "method": "現金", "person": "程邦博", "counterparty": "->吳奕萱->捷可印", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -158, "acctDelta": 0, "netDelta": -158, "income": 0, "expense": 158, "cashBalance": 20452, "acctBalance": 48966, "totalBalance": 69418}, {"id": 183, "date": "2022-10-01", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "社服", "project": "其他項目", "method": "電匯", "person": "程邦博", "counterparty": "->大學城有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -13030, "netDelta": -13030, "income": 0, "expense": 13030, "cashBalance": 20452, "acctBalance": 35936, "totalBalance": 56388}, {"id": 184, "date": "2022-10-04", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 8500, "acctDelta": 0, "netDelta": 8500, "income": 8500, "expense": 0, "cashBalance": 28952, "acctBalance": 35936, "totalBalance": 64888}, {"id": 185, "date": "2022-10-11", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 6150, "acctDelta": 0, "netDelta": 6150, "income": 6150, "expense": 0, "cashBalance": 35102, "acctBalance": 35936, "totalBalance": 71038}, {"id": 186, "date": "2022-10-13", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 35602, "acctBalance": 35936, "totalBalance": 71538}, {"id": 187, "date": "2022-10-14", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "慶功宴", "project": "其他項目", "method": "現金", "person": "程邦博", "counterparty": "->燚 韓國烤肉吃到飽", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -5930, "acctDelta": 0, "netDelta": -5930, "income": 0, "expense": 5930, "cashBalance": 29672, "acctBalance": 35936, "totalBalance": 65608}, {"id": 188, "date": "2022-10-15", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2200, "acctDelta": 0, "netDelta": 2200, "income": 2200, "expense": 0, "cashBalance": 31872, "acctBalance": 35936, "totalBalance": 67808}, {"id": 189, "date": "2022-10-24", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "歐趴糖購入", "project": "社聚與活動", "method": "現金", "person": "程邦博", "counterparty": "->黃漢軒->家樂福", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1027, "acctDelta": 0, "netDelta": -1027, "income": 0, "expense": 1027, "cashBalance": 30845, "acctBalance": 35936, "totalBalance": 66781}, {"id": 190, "date": "2022-10-25", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "社服", "project": "其他項目", "method": "電匯", "person": "程邦博", "counterparty": "->大學城有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -5030, "netDelta": -5030, "income": 0, "expense": 5030, "cashBalance": 30845, "acctBalance": 30906, "totalBalance": 61751}, {"id": 191, "date": "2022-10-26", "year": "2022", "month": "2022-10", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 650, "acctDelta": 0, "netDelta": 650, "income": 650, "expense": 0, "cashBalance": 31495, "acctBalance": 30906, "totalBalance": 62401}, {"id": 192, "date": "2022-11-21", "year": "2022", "month": "2022-11", "term": "第6屆", "item": "儲備幹部活動飲料", "project": "社辦設備與耗材", "method": "現金", "person": "程邦博", "counterparty": "->吳奕萱->龜記茗品", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -696, "acctDelta": 0, "netDelta": -696, "income": 0, "expense": 696, "cashBalance": 30799, "acctBalance": 30906, "totalBalance": 61705}, {"id": 193, "date": "2022-11-22", "year": "2022", "month": "2022-11", "term": "第6屆", "item": "麥克風", "project": "社辦設備與耗材", "method": "現金", "person": "程邦博", "counterparty": "->吳克洋->蝦皮", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2680, "acctDelta": 0, "netDelta": -2680, "income": 0, "expense": 2680, "cashBalance": 28119, "acctBalance": 30906, "totalBalance": 59025}, {"id": 194, "date": "2022-11-23", "year": "2022", "month": "2022-11", "term": "第6屆", "item": "社費存入銀行", "project": "內部調撥", "method": "現金", "person": "郵局", "counterparty": "<-郵局", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": -17400, "acctDelta": 17400, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 10719, "acctBalance": 48306, "totalBalance": 59025}, {"id": 195, "date": "2022-11-23", "year": "2022", "month": "2022-11", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 11219, "acctBalance": 48306, "totalBalance": 59525}, {"id": 196, "date": "2022-11-30", "year": "2022", "month": "2022-11", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 12219, "acctBalance": 48306, "totalBalance": 60525}, {"id": 197, "date": "2022-12-12", "year": "2022", "month": "2022-12", "term": "第6屆", "item": "衛生紙購入", "project": "社辦設備與耗材", "method": "現金", "person": "程邦博", "counterparty": "->程邦博->家樂福", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -230, "acctDelta": 0, "netDelta": -230, "income": 0, "expense": 230, "cashBalance": 11989, "acctBalance": 48306, "totalBalance": 60295}, {"id": 198, "date": "2022-12-30", "year": "2022", "month": "2022-12", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 12489, "acctBalance": 48306, "totalBalance": 60795}, {"id": 199, "date": "2023-03-02", "year": "2023", "month": "2023-03", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 12989, "acctBalance": 48306, "totalBalance": 61295}, {"id": 200, "date": "2023-03-30", "year": "2023", "month": "2023-03", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 600, "acctDelta": 0, "netDelta": 600, "income": 600, "expense": 0, "cashBalance": 13589, "acctBalance": 48306, "totalBalance": 61895}, {"id": 201, "date": "2023-04-06", "year": "2023", "month": "2023-04", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 50, "acctDelta": 0, "netDelta": 50, "income": 50, "expense": 0, "cashBalance": 13639, "acctBalance": 48306, "totalBalance": 61945}, {"id": 202, "date": "2023-04-07", "year": "2023", "month": "2023-04", "term": "第6屆", "item": "墨水匣", "project": "其他項目", "method": "現金", "person": "程邦博", "counterparty": "->tshop", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -760, "acctDelta": 0, "netDelta": -760, "income": 0, "expense": 760, "cashBalance": 12879, "acctBalance": 48306, "totalBalance": 61185}, {"id": 203, "date": "2023-04-12", "year": "2023", "month": "2023-04", "term": "第6屆", "item": "墨水匣", "project": "其他項目", "method": "現金", "person": "程邦博", "counterparty": "->tshop", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -380, "acctDelta": 0, "netDelta": -380, "income": 0, "expense": 380, "cashBalance": 12499, "acctBalance": 48306, "totalBalance": 60805}, {"id": 204, "date": "2023-04-17", "year": "2023", "month": "2023-04", "term": "第6屆", "item": "鑰匙", "project": "其他項目", "method": "現金", "person": "程邦博", "counterparty": "->吳奕萱->禾發刻印配所專門店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -180, "acctDelta": 0, "netDelta": -180, "income": 0, "expense": 180, "cashBalance": 12319, "acctBalance": 48306, "totalBalance": 60625}, {"id": 205, "date": "2023-04-17", "year": "2023", "month": "2023-04", "term": "第6屆", "item": "電蚊拍", "project": "社辦設備與耗材", "method": "現金", "person": "程邦博", "counterparty": "->吳奕萱->蝦皮", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -135, "acctDelta": 0, "netDelta": -135, "income": 0, "expense": 135, "cashBalance": 12184, "acctBalance": 48306, "totalBalance": 60490}, {"id": 206, "date": "2023-04-29", "year": "2023", "month": "2023-04", "term": "第6屆", "item": "App Developer年費", "project": "其他項目", "method": "現金", "person": "程邦博", "counterparty": "->程邦博->App Developer", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3400, "acctDelta": 0, "netDelta": -3400, "income": 0, "expense": 3400, "cashBalance": 8784, "acctBalance": 48306, "totalBalance": 57090}, {"id": 207, "date": "2023-05-09", "year": "2023", "month": "2023-05", "term": "第6屆", "item": "儲備幹部Party披薩", "project": "社聚與活動", "method": "現金", "person": "程邦博", "counterparty": "->程邦博->達美樂", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1398, "acctDelta": 0, "netDelta": -1398, "income": 0, "expense": 1398, "cashBalance": 7386, "acctBalance": 48306, "totalBalance": 55692}, {"id": 208, "date": "2023-05-09", "year": "2023", "month": "2023-05", "term": "第6屆", "item": "儲備幹部Party飲料", "project": "社聚與活動", "method": "現金", "person": "程邦博", "counterparty": "->程邦博->萬波", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -849, "acctDelta": 0, "netDelta": -849, "income": 0, "expense": 849, "cashBalance": 6537, "acctBalance": 48306, "totalBalance": 54843}, {"id": 209, "date": "2023-05-23", "year": "2023", "month": "2023-05", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "程邦博", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 100, "acctDelta": 0, "netDelta": 100, "income": 100, "expense": 0, "cashBalance": 6637, "acctBalance": 48306, "totalBalance": 54943}, {"id": 210, "date": "2023-06-06", "year": "2023", "month": "2023-06", "term": "第6屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "胡瑀涵", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 50, "acctDelta": 0, "netDelta": 50, "income": 50, "expense": 0, "cashBalance": 6687, "acctBalance": 48306, "totalBalance": 54993}, {"id": 211, "date": "2023-06-09", "year": "2023", "month": "2023-06", "term": "第6屆", "item": "文件櫃", "project": "其他項目", "method": "電匯", "person": "胡瑀涵", "counterparty": "->慢慢家居", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -1099, "netDelta": -1099, "income": 0, "expense": 1099, "cashBalance": 6687, "acctBalance": 47207, "totalBalance": 53894}, {"id": 212, "date": "2023-06-09", "year": "2023", "month": "2023-06", "term": "第6屆", "item": "桌子", "project": "其他項目", "method": "電匯", "person": "胡瑀涵", "counterparty": "->好的家居", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -2398, "netDelta": -2398, "income": 0, "expense": 2398, "cashBalance": 6687, "acctBalance": 44809, "totalBalance": 51496}, {"id": 213, "date": "2023-06-09", "year": "2023", "month": "2023-06", "term": "第6屆", "item": "元老幹部聚餐", "project": "社聚與活動", "method": "電匯", "person": "胡瑀涵", "counterparty": "-> li wei -> JAPOLI", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -6325, "netDelta": -6325, "income": 0, "expense": 6325, "cashBalance": 6687, "acctBalance": 38484, "totalBalance": 45171}, {"id": 214, "date": "2023-06-09", "year": "2023", "month": "2023-06", "term": "第6屆", "item": "轉帳手續費", "project": "內部調撥", "method": "郵局內部操作", "person": "胡瑀涵", "counterparty": "->郵局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -30, "netDelta": -30, "income": 0, "expense": 30, "cashBalance": 6687, "acctBalance": 38454, "totalBalance": 45141}, {"id": 215, "date": "2023-09-12", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 7187, "acctBalance": 38454, "totalBalance": 45641}, {"id": 216, "date": "2023-09-12", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 7687, "acctBalance": 38454, "totalBalance": 46141}, {"id": 217, "date": "2023-09-14", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "Gandi.net 網域年費", "project": "網域與開發服務", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃子臻 -> gandi.net", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -786, "acctDelta": 0, "netDelta": -786, "income": 0, "expense": 786, "cashBalance": 6901, "acctBalance": 38454, "totalBalance": 45355}, {"id": 218, "date": "2023-09-15", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "列印 QR code 費用", "project": "其他項目", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃曉筠 -> 全家", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3, "acctDelta": 0, "netDelta": -3, "income": 0, "expense": 3, "cashBalance": 6898, "acctBalance": 38454, "totalBalance": 45352}, {"id": 219, "date": "2023-09-15", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "液體電蚊香", "project": "其他項目", "method": "現金", "person": "黃子臻", "counterparty": "-> Riley -> 雜貨店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -280, "acctDelta": 0, "netDelta": -280, "income": 0, "expense": 280, "cashBalance": 6618, "acctBalance": 38454, "totalBalance": 45072}, {"id": 220, "date": "2023-09-15", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "打社辦鑰匙", "project": "其他項目", "method": "現金", "person": "黃子臻", "counterparty": "-> 龍品勳 -> 新豐", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -120, "acctDelta": 0, "netDelta": -120, "income": 0, "expense": 120, "cashBalance": 6498, "acctBalance": 38454, "totalBalance": 44952}, {"id": 221, "date": "2023-09-15", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "第一次幹部聚會飲料", "project": "社聚與活動", "method": "現金", "person": "黃子臻", "counterparty": "-> Riley -> 得正", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -246, "acctDelta": 0, "netDelta": -246, "income": 0, "expense": 246, "cashBalance": 6252, "acctBalance": 38454, "totalBalance": 44706}, {"id": 222, "date": "2023-09-15", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "第一次幹部聚會飲料", "project": "社聚與活動", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃曉筠 -> 唐吉軻德", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -39, "acctDelta": 0, "netDelta": -39, "income": 0, "expense": 39, "cashBalance": 6213, "acctBalance": 38454, "totalBalance": 44667}, {"id": 223, "date": "2023-09-15", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "新生體驗獎品711禮券", "project": "社辦設備與耗材", "method": "現金", "person": "黃子臻", "counterparty": "-> Riley -> 711", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -600, "acctDelta": 0, "netDelta": -600, "income": 0, "expense": 600, "cashBalance": 5613, "acctBalance": 38454, "totalBalance": 44067}, {"id": 224, "date": "2023-09-15", "year": "2023", "month": "2023-09", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 6113, "acctBalance": 38454, "totalBalance": 44567}, {"id": 225, "date": "2023-10-05", "year": "2023", "month": "2023-10", "term": "第7屆", "item": "Kahoot 方案", "project": "網域與開發服務", "method": "現金", "person": "黃子臻", "counterparty": "-> 前社幹 -> Kahoot", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -395, "acctDelta": 0, "netDelta": -395, "income": 0, "expense": 395, "cashBalance": 5718, "acctBalance": 38454, "totalBalance": 44172}, {"id": 226, "date": "2023-10-06", "year": "2023", "month": "2023-10", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 14000, "acctDelta": 0, "netDelta": 14000, "income": 14000, "expense": 0, "cashBalance": 19718, "acctBalance": 38454, "totalBalance": 58172}, {"id": 227, "date": "2023-10-17", "year": "2023", "month": "2023-10", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2500, "acctDelta": 0, "netDelta": 2500, "income": 2500, "expense": 0, "cashBalance": 22218, "acctBalance": 38454, "totalBalance": 60672}, {"id": 228, "date": "2023-10-17", "year": "2023", "month": "2023-10", "term": "第7屆", "item": "試聽費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-試聽人員", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 200, "acctDelta": 0, "netDelta": 200, "income": 200, "expense": 0, "cashBalance": 22418, "acctBalance": 38454, "totalBalance": 60872}, {"id": 229, "date": "2023-10-24", "year": "2023", "month": "2023-10", "term": "第7屆", "item": "試聽費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-試聽人員", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 150, "acctDelta": 0, "netDelta": 150, "income": 150, "expense": 0, "cashBalance": 22568, "acctBalance": 38454, "totalBalance": 61022}, {"id": 230, "date": "2023-10-24", "year": "2023", "month": "2023-10", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 450, "acctDelta": 0, "netDelta": 450, "income": 450, "expense": 0, "cashBalance": 23018, "acctBalance": 38454, "totalBalance": 61472}, {"id": 231, "date": "2023-10-30", "year": "2023", "month": "2023-10", "term": "第7屆", "item": "黑筆", "project": "其他項目", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃子臻 -> 文具王", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -36, "acctDelta": 0, "netDelta": -36, "income": 0, "expense": 36, "cashBalance": 22982, "acctBalance": 38454, "totalBalance": 61436}, {"id": 232, "date": "2023-10-30", "year": "2023", "month": "2023-10", "term": "第7屆", "item": "社服", "project": "其他項目", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃子臻 -> 大學城有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -10520, "acctDelta": 0, "netDelta": -10520, "income": 0, "expense": 10520, "cashBalance": 12462, "acctBalance": 38454, "totalBalance": 50916}, {"id": 233, "date": "2023-11-01", "year": "2023", "month": "2023-11", "term": "第7屆", "item": "歐趴糖", "project": "社聚與活動", "method": "現金", "person": "黃子臻", "counterparty": "-> Riley -> 家樂福", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -575, "acctDelta": 0, "netDelta": -575, "income": 0, "expense": 575, "cashBalance": 11887, "acctBalance": 38454, "totalBalance": 50341}, {"id": 234, "date": "2023-11-15", "year": "2023", "month": "2023-11", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1500, "acctDelta": 0, "netDelta": 1500, "income": 1500, "expense": 0, "cashBalance": 13387, "acctBalance": 38454, "totalBalance": 51841}, {"id": 235, "date": "2023-11-21", "year": "2023", "month": "2023-11", "term": "第7屆", "item": "試聽費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-試聽人員", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 50, "acctDelta": 0, "netDelta": 50, "income": 50, "expense": 0, "cashBalance": 13437, "acctBalance": 38454, "totalBalance": 51891}, {"id": 236, "date": "2023-11-23", "year": "2023", "month": "2023-11", "term": "第7屆", "item": "社聚（披薩）", "project": "社聚與活動", "method": "現金", "person": "黃子臻", "counterparty": "-> 陳羿錦 -> 達美樂", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2732, "acctDelta": 0, "netDelta": -2732, "income": 0, "expense": 2732, "cashBalance": 10705, "acctBalance": 38454, "totalBalance": 49159}, {"id": 237, "date": "2023-11-23", "year": "2023", "month": "2023-11", "term": "第7屆", "item": "社聚（餃子）", "project": "社聚與活動", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃曉筠 -> 良友小館", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1014, "acctDelta": 0, "netDelta": -1014, "income": 0, "expense": 1014, "cashBalance": 9691, "acctBalance": 38454, "totalBalance": 48145}, {"id": 238, "date": "2023-11-23", "year": "2023", "month": "2023-11", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10191, "acctBalance": 38454, "totalBalance": 48645}, {"id": 239, "date": "2023-11-23", "year": "2023", "month": "2023-11", "term": "第7屆", "item": "社聚（飲料、杯子）", "project": "社聚與活動", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃子臻 -> 家樂福", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -294, "acctDelta": 0, "netDelta": -294, "income": 0, "expense": 294, "cashBalance": 9897, "acctBalance": 38454, "totalBalance": 48351}, {"id": 240, "date": "2023-11-30", "year": "2023", "month": "2023-11", "term": "第7屆", "item": "帳簿更換印鑑", "project": "內部調撥", "method": "郵局內部操作", "person": "黃子臻", "counterparty": "-> syuaweu -> 郵局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -50, "netDelta": -50, "income": 0, "expense": 50, "cashBalance": 9897, "acctBalance": 38404, "totalBalance": 48301}, {"id": 241, "date": "2023-12-01", "year": "2023", "month": "2023-12", "term": "第7屆", "item": "試聽費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-試聽人員", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 100, "acctDelta": 0, "netDelta": 100, "income": 100, "expense": 0, "cashBalance": 9997, "acctBalance": 38404, "totalBalance": 48401}, {"id": 242, "date": "2023-12-02", "year": "2023", "month": "2023-12", "term": "第7屆", "item": "慶功宴", "project": "其他項目", "method": "郵局內部操作", "person": "黃子臻", "counterparty": "-> 黃子臻 -> 阿薄郎薄皮餃子台式小酒館", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3260, "acctDelta": 0, "netDelta": -3260, "income": 0, "expense": 3260, "cashBalance": 6737, "acctBalance": 38404, "totalBalance": 45141}, {"id": 243, "date": "2023-12-21", "year": "2023", "month": "2023-12", "term": "第7屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "楊承諭(代理)", "counterparty": "<-郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 139, "netDelta": 139, "income": 139, "expense": 0, "cashBalance": 6737, "acctBalance": 38543, "totalBalance": 45280}, {"id": 244, "date": "2023-12-22", "year": "2023", "month": "2023-12", "term": "第7屆", "item": "社員入社", "project": "社費與保證金", "method": "轉帳", "person": "楊承諭(代理)", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 0, "acctDelta": 500, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 6737, "acctBalance": 39043, "totalBalance": 45780}, {"id": 245, "date": "2023-12-23", "year": "2023", "month": "2023-12", "term": "第7屆", "item": "社員入社", "project": "社費與保證金", "method": "轉帳", "person": "楊承諭(代理)", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 0, "acctDelta": 500, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 6737, "acctBalance": 39543, "totalBalance": 46280}, {"id": 246, "date": "2023-12-26", "year": "2023", "month": "2023-12", "term": "第7屆", "item": "購買 Switch 遊戲", "project": "其他項目", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃子臻 -> 蝦皮", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -280, "acctDelta": 0, "netDelta": -280, "income": 0, "expense": 280, "cashBalance": 6457, "acctBalance": 39543, "totalBalance": 46000}, {"id": 247, "date": "2024-03-13", "year": "2024", "month": "2024-03", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2500, "acctDelta": 0, "netDelta": 2500, "income": 2500, "expense": 0, "cashBalance": 8957, "acctBalance": 39543, "totalBalance": 48500}, {"id": 248, "date": "2024-03-13", "year": "2024", "month": "2024-03", "term": "第7屆", "item": "DigitalOcean 費用", "project": "其他項目", "method": "現金", "person": "黃子臻", "counterparty": "-> Riley", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -500, "acctDelta": 0, "netDelta": -500, "income": 0, "expense": 500, "cashBalance": 8457, "acctBalance": 39543, "totalBalance": 48000}, {"id": 249, "date": "2024-03-13", "year": "2024", "month": "2024-03", "term": "第7屆", "item": "社辦的壓條", "project": "社辦設備與耗材", "method": "現金", "person": "黃子臻", "counterparty": "-> 社員 -> 祥昌電子", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -210, "acctDelta": 0, "netDelta": -210, "income": 0, "expense": 210, "cashBalance": 8247, "acctBalance": 39543, "totalBalance": 47790}, {"id": 250, "date": "2024-03-27", "year": "2024", "month": "2024-03", "term": "第7屆", "item": "試聽費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-試聽人員", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 150, "acctDelta": 0, "netDelta": 150, "income": 150, "expense": 0, "cashBalance": 8397, "acctBalance": 39543, "totalBalance": 47940}, {"id": 251, "date": "2024-04-10", "year": "2024", "month": "2024-04", "term": "第7屆", "item": "DigitalOcean 費用", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "-> Riley -> DigitalOcean", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -160, "acctDelta": 0, "netDelta": -160, "income": 0, "expense": 160, "cashBalance": 8237, "acctBalance": 39543, "totalBalance": 47780}, {"id": 252, "date": "2024-05-15", "year": "2024", "month": "2024-05", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "黃子臻", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1500, "acctDelta": 0, "netDelta": 1500, "income": 1500, "expense": 0, "cashBalance": 9737, "acctBalance": 39543, "totalBalance": 49280}, {"id": 253, "date": "2024-05-16", "year": "2024", "month": "2024-05", "term": "第7屆", "item": "DigitalOcean 費用", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "-> Riley -> DigitalOcean", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -225, "acctDelta": 0, "netDelta": -225, "income": 0, "expense": 225, "cashBalance": 9512, "acctBalance": 39543, "totalBalance": 49055}, {"id": 254, "date": "2024-05-22", "year": "2024", "month": "2024-05", "term": "第7屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10012, "acctBalance": 39543, "totalBalance": 49555}, {"id": 255, "date": "2024-06-01", "year": "2024", "month": "2024-06", "term": "第7屆", "item": "送舊聚餐", "project": "社聚與活動", "method": "現金", "person": "李圓凱", "counterparty": "-> Rita -> JAPOLI", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3200, "acctDelta": 0, "netDelta": -3200, "income": 0, "expense": 3200, "cashBalance": 6812, "acctBalance": 39543, "totalBalance": 46355}, {"id": 256, "date": "2024-06-05", "year": "2024", "month": "2024-06", "term": "第7屆", "item": "App Developer 年費", "project": "其他項目", "method": "現金", "person": "黃子臻", "counterparty": "-> 黃子臻 -> App Developer", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3400, "acctDelta": 0, "netDelta": -3400, "income": 0, "expense": 3400, "cashBalance": 3412, "acctBalance": 39543, "totalBalance": 42955}, {"id": 257, "date": "2024-06-21", "year": "2024", "month": "2024-06", "term": "第7屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "楊承諭(代理)", "counterparty": "<-郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 152, "netDelta": 152, "income": 152, "expense": 0, "cashBalance": 3412, "acctBalance": 39695, "totalBalance": 43107}, {"id": 258, "date": "2024-08-18", "year": "2024", "month": "2024-08", "term": "第8屆", "item": "113 上學期結清", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "財務計算", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 260, "acctDelta": 737, "netDelta": 997, "income": 997, "expense": 0, "cashBalance": 3672, "acctBalance": 40432, "totalBalance": 44104}, {"id": 259, "date": "2024-08-18", "year": "2024", "month": "2024-08", "term": "第8屆", "item": "Cloudflare 網域年費", "project": "網域與開發服務", "method": "現金", "person": "李圓凱", "counterparty": "-> 李圓凱 -> Paypal -> Cloudflare", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -433, "acctDelta": 0, "netDelta": -433, "income": 0, "expense": 433, "cashBalance": 3239, "acctBalance": 40432, "totalBalance": 43671}, {"id": 260, "date": "2024-09-21", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 3739, "acctBalance": 40432, "totalBalance": 44171}, {"id": 261, "date": "2024-09-21", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 4239, "acctBalance": 40432, "totalBalance": 44671}, {"id": 262, "date": "2024-09-24", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "富邦人壽", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "<- 李圓凱", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 150, "acctDelta": 0, "netDelta": 150, "income": 150, "expense": 0, "cashBalance": 4389, "acctBalance": 40432, "totalBalance": 44821}, {"id": 263, "date": "2024-09-24", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 4889, "acctBalance": 40432, "totalBalance": 45321}, {"id": 264, "date": "2024-09-25", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 19500, "acctDelta": 0, "netDelta": 19500, "income": 19500, "expense": 0, "cashBalance": 24389, "acctBalance": 40432, "totalBalance": 64821}, {"id": 265, "date": "2024-09-25", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "禮券", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "-> 李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -200, "acctDelta": 0, "netDelta": -200, "income": 0, "expense": 200, "cashBalance": 24189, "acctBalance": 40432, "totalBalance": 64621}, {"id": 266, "date": "2024-09-25", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1500, "acctDelta": 0, "netDelta": 1500, "income": 1500, "expense": 0, "cashBalance": 25689, "acctBalance": 40432, "totalBalance": 66121}, {"id": 267, "date": "2024-09-26", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "禮券", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "-> 李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -200, "acctDelta": 0, "netDelta": -200, "income": 0, "expense": 200, "cashBalance": 25489, "acctBalance": 40432, "totalBalance": 65921}, {"id": 268, "date": "2024-09-27", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "社聚飲料", "project": "社聚與活動", "method": "現金", "person": "李圓凱", "counterparty": "-> 得正", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -365, "acctDelta": 0, "netDelta": -365, "income": 0, "expense": 365, "cashBalance": 25124, "acctBalance": 40432, "totalBalance": 65556}, {"id": 269, "date": "2024-09-30", "year": "2024", "month": "2024-09", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 25624, "acctBalance": 40432, "totalBalance": 66056}, {"id": 270, "date": "2024-10-01", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "衛生紙", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->LP", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -147, "acctDelta": 0, "netDelta": -147, "income": 0, "expense": 147, "cashBalance": 25477, "acctBalance": 40432, "totalBalance": 65909}, {"id": 271, "date": "2024-10-01", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "垃圾袋", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->LP", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -62, "acctDelta": 0, "netDelta": -62, "income": 0, "expense": 62, "cashBalance": 25415, "acctBalance": 40432, "totalBalance": 65847}, {"id": 272, "date": "2024-10-01", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "統一超商禮物卡", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->LP", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -50, "acctDelta": 0, "netDelta": -50, "income": 0, "expense": 50, "cashBalance": 25365, "acctBalance": 40432, "totalBalance": 65797}, {"id": 273, "date": "2024-10-01", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "影印紙", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->LP", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -120, "acctDelta": 0, "netDelta": -120, "income": 0, "expense": 120, "cashBalance": 25245, "acctBalance": 40432, "totalBalance": 65677}, {"id": 274, "date": "2024-10-09", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 2000, "acctDelta": 0, "netDelta": 2000, "income": 2000, "expense": 0, "cashBalance": 27245, "acctBalance": 40432, "totalBalance": 67677}, {"id": 275, "date": "2024-10-15", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "更換郵局印鑑", "project": "內部調撥", "method": "郵局內部操作", "person": "郵局", "counterparty": "<-郵局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -50, "netDelta": -50, "income": 0, "expense": 50, "cashBalance": 27245, "acctBalance": 40382, "totalBalance": 67627}, {"id": 276, "date": "2024-10-23", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 27745, "acctBalance": 40382, "totalBalance": 68127}, {"id": 277, "date": "2024-10-24", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "衛生紙", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "-> 蝦皮", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -7, "acctDelta": 0, "netDelta": -7, "income": 0, "expense": 7, "cashBalance": 27738, "acctBalance": 40382, "totalBalance": 68120}, {"id": 278, "date": "2024-10-27", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "延長線", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "-> 特利屋", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -599, "acctDelta": 0, "netDelta": -599, "income": 0, "expense": 599, "cashBalance": 27139, "acctBalance": 40382, "totalBalance": 67521}, {"id": 279, "date": "2024-10-27", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "紙", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "-> 美術店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -84, "acctDelta": 0, "netDelta": -84, "income": 0, "expense": 84, "cashBalance": 27055, "acctBalance": 40382, "totalBalance": 67437}, {"id": 280, "date": "2024-10-31", "year": "2024", "month": "2024-10", "term": "第8屆", "item": "網卡", "project": "其他項目", "method": "信用卡", "person": "李圓凱", "counterparty": "-> 蝦皮", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -220, "acctDelta": 0, "netDelta": -220, "income": 0, "expense": 220, "cashBalance": 26835, "acctBalance": 40382, "totalBalance": 67217}, {"id": 281, "date": "2024-11-13", "year": "2024", "month": "2024-11", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 27835, "acctBalance": 40382, "totalBalance": 68217}, {"id": 282, "date": "2024-11-20", "year": "2024", "month": "2024-11", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 650, "acctDelta": 0, "netDelta": 650, "income": 650, "expense": 0, "cashBalance": 28485, "acctBalance": 40382, "totalBalance": 68867}, {"id": 283, "date": "2024-11-27", "year": "2024", "month": "2024-11", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 28985, "acctBalance": 40382, "totalBalance": 69367}, {"id": 284, "date": "2024-12-04", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "延長線", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "<-李圓凱", "txType": "zero", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": 0, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 28985, "acctBalance": 40382, "totalBalance": 69367}, {"id": 285, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "社員贊助", "project": "學校與外部補助", "method": "現金", "person": "李圓凱", "counterparty": "<-李圓凱", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 43, "acctDelta": 0, "netDelta": 43, "income": 43, "expense": 0, "cashBalance": 29028, "acctBalance": 40382, "totalBalance": 69410}, {"id": 286, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "監視器", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->良興", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -849, "acctDelta": 0, "netDelta": -849, "income": 0, "expense": 849, "cashBalance": 28179, "acctBalance": 40382, "totalBalance": 68561}, {"id": 287, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "SD 卡", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->日本橋", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -128, "acctDelta": 0, "netDelta": -128, "income": 0, "expense": 128, "cashBalance": 28051, "acctBalance": 40382, "totalBalance": 68433}, {"id": 288, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "社員贊助", "project": "學校與外部補助", "method": "現金", "person": "李圓凱", "counterparty": "<-許景喬", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 100, "acctDelta": 0, "netDelta": 100, "income": 100, "expense": 0, "cashBalance": 28151, "acctBalance": 40382, "totalBalance": 68533}, {"id": 289, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "網路線 1m *5", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->詳昌電子", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -100, "acctDelta": 0, "netDelta": -100, "income": 0, "expense": 100, "cashBalance": 28051, "acctBalance": 40382, "totalBalance": 68433}, {"id": 290, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 29051, "acctBalance": 40382, "totalBalance": 69433}, {"id": 291, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "社服訂金", "project": "其他項目", "method": "轉帳", "person": "李圓凱", "counterparty": "->李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -8000, "acctDelta": 0, "netDelta": -8000, "income": 0, "expense": 8000, "cashBalance": 21051, "acctBalance": 40382, "totalBalance": 61433}, {"id": 292, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "手續費", "project": "內部調撥", "method": "轉帳", "person": "李圓凱", "counterparty": "->大學城", "txType": "zero", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": 0, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 21051, "acctBalance": 40382, "totalBalance": 61433}, {"id": 293, "date": "2024-12-05", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "社服尾款", "project": "其他項目", "method": "轉帳", "person": "李圓凱", "counterparty": "->李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -8800, "acctDelta": 0, "netDelta": -8800, "income": 0, "expense": 8800, "cashBalance": 12251, "acctBalance": 40382, "totalBalance": 52633}, {"id": 294, "date": "2024-12-11", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 13251, "acctBalance": 40382, "totalBalance": 53633}, {"id": 295, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "Pi 5 電源", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -903, "acctDelta": 0, "netDelta": -903, "income": 0, "expense": 903, "cashBalance": 12348, "acctBalance": 40382, "totalBalance": 52730}, {"id": 296, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "Pi 5 HDMI", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -245, "acctDelta": 0, "netDelta": -245, "income": 0, "expense": 245, "cashBalance": 12103, "acctBalance": 40382, "totalBalance": 52485}, {"id": 297, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "SD 卡", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1540, "acctDelta": 0, "netDelta": -1540, "income": 0, "expense": 1540, "cashBalance": 10563, "acctBalance": 40382, "totalBalance": 50945}, {"id": 298, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "運費", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -45, "acctDelta": 0, "netDelta": -45, "income": 0, "expense": 45, "cashBalance": 10518, "acctBalance": 40382, "totalBalance": 50900}, {"id": 299, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "運費", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -45, "acctDelta": 0, "netDelta": -45, "income": 0, "expense": 45, "cashBalance": 10473, "acctBalance": 40382, "totalBalance": 50855}, {"id": 300, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "運費", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->李圓凱", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -60, "acctDelta": 0, "netDelta": -60, "income": 0, "expense": 60, "cashBalance": 10413, "acctBalance": 40382, "totalBalance": 50795}, {"id": 301, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "補助", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "<-李圓凱", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 45, "acctDelta": 0, "netDelta": 45, "income": 45, "expense": 0, "cashBalance": 10458, "acctBalance": 40382, "totalBalance": 50840}, {"id": 302, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "補助", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "<-李圓凱", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 45, "acctDelta": 0, "netDelta": 45, "income": 45, "expense": 0, "cashBalance": 10503, "acctBalance": 40382, "totalBalance": 50885}, {"id": 303, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "補助", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "<-李圓凱", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 45, "acctDelta": 0, "netDelta": 45, "income": 45, "expense": 0, "cashBalance": 10548, "acctBalance": 40382, "totalBalance": 50930}, {"id": 304, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "補助", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "<-李圓凱", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 100, "acctDelta": 0, "netDelta": 100, "income": 100, "expense": 0, "cashBalance": 10648, "acctBalance": 40382, "totalBalance": 51030}, {"id": 305, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 11148, "acctBalance": 40382, "totalBalance": 51530}, {"id": 306, "date": "2024-12-18", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "辦公用品", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->陳善云", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -267, "acctDelta": 0, "netDelta": -267, "income": 0, "expense": 267, "cashBalance": 10881, "acctBalance": 40382, "totalBalance": 51263}, {"id": 307, "date": "2024-12-21", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "楊承諭(代理)", "counterparty": "<-郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 166, "netDelta": 166, "income": 166, "expense": 0, "cashBalance": 10881, "acctBalance": 40548, "totalBalance": 51429}, {"id": 308, "date": "2024-12-30", "year": "2024", "month": "2024-12", "term": "第8屆", "item": "樹莓派 PCIe HAT", "project": "其他項目", "method": "現金", "person": "李圓凱", "counterparty": "->天瓏書局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -800, "acctDelta": 0, "netDelta": -800, "income": 0, "expense": 800, "cashBalance": 10081, "acctBalance": 40548, "totalBalance": 50629}, {"id": 309, "date": "2025-02-20", "year": "2025", "month": "2025-02", "term": "第8屆", "item": "辦公用品", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->陳善云", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -142, "acctDelta": 0, "netDelta": -142, "income": 0, "expense": 142, "cashBalance": 9939, "acctBalance": 40548, "totalBalance": 50487}, {"id": 310, "date": "2025-02-25", "year": "2025", "month": "2025-02", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 10939, "acctBalance": 40548, "totalBalance": 51487}, {"id": 311, "date": "2025-04-11", "year": "2025", "month": "2025-04", "term": "第8屆", "item": "入社費", "project": "社費與保證金", "method": "現金", "person": "李圓凱", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 11439, "acctBalance": 40548, "totalBalance": 51987}, {"id": 312, "date": "2025-05-20", "year": "2025", "month": "2025-05", "term": "第8屆", "item": "標籤機", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->PCHOME", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -4999, "acctDelta": 0, "netDelta": -4999, "income": 0, "expense": 4999, "cashBalance": 6440, "acctBalance": 40548, "totalBalance": 46988}, {"id": 313, "date": "2025-05-28", "year": "2025", "month": "2025-05", "term": "第8屆", "item": "大潤發採購", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->大潤發", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1740, "acctDelta": 0, "netDelta": -1740, "income": 0, "expense": 1740, "cashBalance": 4700, "acctBalance": 40548, "totalBalance": 45248}, {"id": 314, "date": "2025-05-31", "year": "2025", "month": "2025-05", "term": "第8屆", "item": "白板筆", "project": "社辦設備與耗材", "method": "現金", "person": "李圓凱", "counterparty": "->陳善云", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -260, "acctDelta": 0, "netDelta": -260, "income": 0, "expense": 260, "cashBalance": 4440, "acctBalance": 40548, "totalBalance": 44988}, {"id": 315, "date": "2025-06-17", "year": "2025", "month": "2025-06", "term": "第8屆", "item": "課指組經費", "project": "學校與外部補助", "method": "匯款", "person": "楊承諭(代理)", "counterparty": "<-臺北科大", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 5259, "netDelta": 5259, "income": 5259, "expense": 0, "cashBalance": 4440, "acctBalance": 45807, "totalBalance": 50247}, {"id": 316, "date": "2025-06-20", "year": "2025", "month": "2025-06", "term": "第8屆", "item": "郵局領錢", "project": "內部調撥", "method": "現金", "person": "許景喬", "counterparty": "->李圓凱", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": 9000, "acctDelta": -9000, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 13440, "acctBalance": 36807, "totalBalance": 50247}, {"id": 317, "date": "2025-06-20", "year": "2025", "month": "2025-06", "term": "第8屆", "item": "Apple Developer", "project": "網域與開發服務", "method": "現金", "person": "李圓凱", "counterparty": "->Apple", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3400, "acctDelta": 0, "netDelta": -3400, "income": 0, "expense": 3400, "cashBalance": 10040, "acctBalance": 36807, "totalBalance": 46847}, {"id": 318, "date": "2025-06-21", "year": "2025", "month": "2025-06", "term": "第8屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<-郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 168, "netDelta": 168, "income": 168, "expense": 0, "cashBalance": 10040, "acctBalance": 36975, "totalBalance": 47015}, {"id": 319, "date": "2025-06-22", "year": "2025", "month": "2025-06", "term": "第8屆", "item": "JAPOLI 送舊", "project": "社聚與活動", "method": "現金", "person": "李圓凱", "counterparty": "->JAPOLI", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2000, "acctDelta": 0, "netDelta": -2000, "income": 0, "expense": 2000, "cashBalance": 8040, "acctBalance": 36975, "totalBalance": 45015}, {"id": 320, "date": "2025-06-22", "year": "2025", "month": "2025-06", "term": "第8屆", "item": "社聚", "project": "社聚與活動", "method": "現金", "person": "李圓凱", "counterparty": "->Joyce", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1592, "acctDelta": 0, "netDelta": -1592, "income": 0, "expense": 1592, "cashBalance": 6448, "acctBalance": 36975, "totalBalance": 43423}, {"id": 321, "date": "2025-06-23", "year": "2025", "month": "2025-06", "term": "第8屆", "item": "課指組經費", "project": "學校與外部補助", "method": "匯款", "person": "楊承諭(代理)", "counterparty": "<-臺北科大", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 1740, "netDelta": 1740, "income": 1740, "expense": 0, "cashBalance": 6448, "acctBalance": 38715, "totalBalance": 45163}, {"id": 322, "date": "2025-06-25", "year": "2025", "month": "2025-06", "term": "第8屆", "item": "Domain", "project": "網域與開發服務", "method": "現金", "person": "李圓凱", "counterparty": "->Cloudflare", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -384, "acctDelta": 0, "netDelta": -384, "income": 0, "expense": 384, "cashBalance": 6064, "acctBalance": 38715, "totalBalance": 44779}, {"id": 323, "date": "2025-08-28", "year": "2025", "month": "2025-08", "term": "第9屆", "item": "新生營禮券", "project": "新生茶會與社博", "method": "現金", "person": "楊承諭", "counterparty": "->安源資訊", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -400, "acctDelta": 0, "netDelta": -400, "income": 0, "expense": 400, "cashBalance": 5664, "acctBalance": 38715, "totalBalance": 44379}, {"id": 324, "date": "2025-09-04", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "禮品贊助金", "project": "學校與外部補助", "method": "現金", "person": "楊承諭", "counterparty": "<-楊承諭", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 156, "acctDelta": 0, "netDelta": 156, "income": 156, "expense": 0, "cashBalance": 5820, "acctBalance": 38715, "totalBalance": 44535}, {"id": 325, "date": "2025-09-04", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "多力多滋香菜口味", "project": "其他項目", "method": "現金", "person": "楊承諭", "counterparty": "->家樂福桂林店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -156, "acctDelta": 0, "netDelta": -156, "income": 0, "expense": 156, "cashBalance": 5664, "acctBalance": 38715, "totalBalance": 44379}, {"id": 326, "date": "2025-09-16", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "茶會餐盒", "project": "新生茶會與社博", "method": "現金", "person": "楊承諭", "counterparty": "->御華興食品股份有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -13200, "acctDelta": 0, "netDelta": -13200, "income": 0, "expense": 13200, "cashBalance": -7536, "acctBalance": 38715, "totalBalance": 31179}, {"id": 327, "date": "2025-09-16", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "新生茶會社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員（28人）", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 14000, "acctDelta": 0, "netDelta": 14000, "income": 14000, "expense": 0, "cashBalance": 6464, "acctBalance": 38715, "totalBalance": 45179}, {"id": 328, "date": "2025-09-23", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員(7人)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 3500, "acctDelta": 0, "netDelta": 3500, "income": 3500, "expense": 0, "cashBalance": 9964, "acctBalance": 38715, "totalBalance": 48679}, {"id": 329, "date": "2025-09-23", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "社費存入郵局", "project": "內部調撥", "method": "現金", "person": "郵局", "counterparty": "<-郵局<-張峻崴<-楊承諭", "txType": "transfer", "fundingSource": "非收入項目", "cashDelta": -4971, "acctDelta": 4971, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 4993, "acctBalance": 43686, "totalBalance": 48679}, {"id": 330, "date": "2025-09-23", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "更換郵局印鑑", "project": "內部調撥", "method": "郵局內部操作", "person": "郵局", "counterparty": "<-郵局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -50, "netDelta": -50, "income": 0, "expense": 50, "cashBalance": 4993, "acctBalance": 43636, "totalBalance": 48629}, {"id": 331, "date": "2025-09-23", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 4000, "acctDelta": 0, "netDelta": 4000, "income": 4000, "expense": 0, "cashBalance": 8993, "acctBalance": 43636, "totalBalance": 52629}, {"id": 332, "date": "2025-09-24", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 9993, "acctBalance": 43636, "totalBalance": 53629}, {"id": 333, "date": "2025-09-27", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "財務移交總結餘校正", "project": "期初與校正", "method": "財務計算", "person": "楊承諭", "counterparty": "清點帳務表", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2385, "acctDelta": 0, "netDelta": -2385, "income": 0, "expense": 2385, "cashBalance": 7608, "acctBalance": 43636, "totalBalance": 51244}, {"id": 334, "date": "2025-09-30", "year": "2025", "month": "2025-09", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 8108, "acctBalance": 43636, "totalBalance": 51744}, {"id": 335, "date": "2025-10-07", "year": "2025", "month": "2025-10", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員(2人)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 9108, "acctBalance": 43636, "totalBalance": 52744}, {"id": 336, "date": "2025-11-11", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "社員經費補助", "project": "學校與外部補助", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 400, "acctDelta": 0, "netDelta": 400, "income": 400, "expense": 0, "cashBalance": 9508, "acctBalance": 43636, "totalBalance": 53144}, {"id": 337, "date": "2025-11-18", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10008, "acctBalance": 43636, "totalBalance": 53644}, {"id": 338, "date": "2025-11-21", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "課指組經費", "project": "學校與外部補助", "method": "匯款", "person": "楊承諭", "counterparty": "<-臺北科大", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 500, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10008, "acctBalance": 44136, "totalBalance": 54144}, {"id": 339, "date": "2025-11-24", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "資工系經費", "project": "學校與外部補助", "method": "轉帳", "person": "楊承諭", "counterparty": "<- 陳善云<-北科資工", "txType": "income", "fundingSource": "資工系經費", "cashDelta": 0, "acctDelta": 13200, "netDelta": 13200, "income": 13200, "expense": 0, "cashBalance": 10008, "acctBalance": 57336, "totalBalance": 67344}, {"id": 340, "date": "2025-11-24", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "轉帳", "person": "楊承諭", "counterparty": "<- 陳善云<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 0, "acctDelta": 500, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10008, "acctBalance": 57836, "totalBalance": 67844}, {"id": 341, "date": "2025-11-25", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "海報A0", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->無印良品", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -500, "netDelta": -500, "income": 0, "expense": 500, "cashBalance": 10008, "acctBalance": 57336, "totalBalance": 67344}, {"id": 342, "date": "2025-11-25", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "海報A1", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->無印良品", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -200, "netDelta": -200, "income": 0, "expense": 200, "cashBalance": 10008, "acctBalance": 57136, "totalBalance": 67144}, {"id": 343, "date": "2025-11-26", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "unity講師費", "project": "社課與講座", "method": "現金", "person": "楊承諭", "counterparty": "->周翰文（講師本人)", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -2400, "netDelta": -2400, "income": 0, "expense": 2400, "cashBalance": 10008, "acctBalance": 54736, "totalBalance": 64744}, {"id": 344, "date": "2025-11-28", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "捕蚊燈", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->大全聯中崙店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -988, "netDelta": -988, "income": 0, "expense": 988, "cashBalance": 10008, "acctBalance": 53748, "totalBalance": 63756}, {"id": 345, "date": "2025-11-28", "year": "2025", "month": "2025-11", "term": "第9屆", "item": "交換器", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -669, "netDelta": -669, "income": 0, "expense": 669, "cashBalance": 10008, "acctBalance": 53079, "totalBalance": 63087}, {"id": 346, "date": "2025-12-02", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "社員入社(2人)", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-陳善云<-社員(2人)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 0, "acctDelta": 1000, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 10008, "acctBalance": 54079, "totalBalance": 64087}, {"id": 347, "date": "2025-12-02", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "桌巾", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->None", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -499, "netDelta": -499, "income": 0, "expense": 499, "cashBalance": 10008, "acctBalance": 53580, "totalBalance": 63588}, {"id": 348, "date": "2025-12-03", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "Lightning Talk講師費", "project": "社課與講座", "method": "現金", "person": "楊承諭", "counterparty": "->bradly->楊喚宇", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -100, "acctDelta": 0, "netDelta": -100, "income": 0, "expense": 100, "cashBalance": 9908, "acctBalance": 53580, "totalBalance": 63488}, {"id": 349, "date": "2025-12-11", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10408, "acctBalance": 53580, "totalBalance": 63988}, {"id": 350, "date": "2025-12-11", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "課指組經費", "project": "學校與外部補助", "method": "匯款", "person": "楊承諭", "counterparty": "<-臺北科大", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 1688, "netDelta": 1688, "income": 1688, "expense": 0, "cashBalance": 10408, "acctBalance": 55268, "totalBalance": 65676}, {"id": 351, "date": "2025-12-16", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "課指組經費", "project": "學校與外部補助", "method": "匯款", "person": "楊承諭", "counterparty": "<-臺北科大", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 499, "netDelta": 499, "income": 499, "expense": 0, "cashBalance": 10408, "acctBalance": 55767, "totalBalance": 66175}, {"id": 352, "date": "2025-12-16", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "Lighting Talk 講師費", "project": "社課與講座", "method": "現金", "person": "楊承諭", "counterparty": "->盧沛源", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -100, "acctDelta": 0, "netDelta": -100, "income": 0, "expense": 100, "cashBalance": 10308, "acctBalance": 55767, "totalBalance": 66075}, {"id": 353, "date": "2025-12-16", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-楊承諭<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 10808, "acctBalance": 55767, "totalBalance": 66575}, {"id": 354, "date": "2025-12-18", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "課指組經費", "project": "學校與外部補助", "method": "匯款", "person": "楊承諭", "counterparty": "<-臺北科大", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 669, "netDelta": 669, "income": 669, "expense": 0, "cashBalance": 10808, "acctBalance": 56436, "totalBalance": 67244}, {"id": 355, "date": "2025-12-19", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "課指組經費", "project": "學校與外部補助", "method": "匯款", "person": "楊承諭", "counterparty": "<-臺北科大", "txType": "income", "fundingSource": "課諮/課指組經費", "cashDelta": 0, "acctDelta": 2400, "netDelta": 2400, "income": 2400, "expense": 0, "cashBalance": 10808, "acctBalance": 58836, "totalBalance": 69644}, {"id": 356, "date": "2025-12-21", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "利息(郵局存摺記載項目)", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<-郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 180, "netDelta": 180, "income": 180, "expense": 0, "cashBalance": 10808, "acctBalance": 59016, "totalBalance": 69824}, {"id": 357, "date": "2025-12-23", "year": "2025", "month": "2025-12", "term": "第9屆", "item": "期末聚會披薩", "project": "社聚與活動", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->達美樂大安店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2497, "acctDelta": 0, "netDelta": -2497, "income": 0, "expense": 2497, "cashBalance": 8311, "acctBalance": 59016, "totalBalance": 67327}, {"id": 358, "date": "2026-03-05", "year": "2026", "month": "2026-03", "term": "第9屆", "item": "114-2期初社員大會零食", "project": "社聚與活動", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->家樂福超市 濟南店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -280, "acctDelta": 0, "netDelta": -280, "income": 0, "expense": 280, "cashBalance": 8031, "acctBalance": 59016, "totalBalance": 67047}, {"id": 359, "date": "2026-03-05", "year": "2026", "month": "2026-03", "term": "第9屆", "item": "衛生紙", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->家樂福超市 濟南店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -198, "acctDelta": 0, "netDelta": -198, "income": 0, "expense": 198, "cashBalance": 7833, "acctBalance": 59016, "totalBalance": 66849}, {"id": 360, "date": "2026-03-05", "year": "2026", "month": "2026-03", "term": "第9屆", "item": "Chrome Web Store 開發人員帳號費用", "project": "網域與開發服務", "method": "現金", "person": "楊承諭", "counterparty": "->李圓凱->Google", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -161, "acctDelta": 0, "netDelta": -161, "income": 0, "expense": 161, "cashBalance": 7672, "acctBalance": 59016, "totalBalance": 66688}, {"id": 361, "date": "2026-03-19", "year": "2026", "month": "2026-03", "term": "第9屆", "item": "電蚊拍", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->kevin(李圓凱）", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -90, "acctDelta": 0, "netDelta": -90, "income": 0, "expense": 90, "cashBalance": 7582, "acctBalance": 59016, "totalBalance": 66598}, {"id": 362, "date": "2026-04-16", "year": "2026", "month": "2026-04", "term": "第9屆", "item": "All Pass 糖期中考前祈福活動", "project": "社聚與活動", "method": "現金", "person": "楊承諭", "counterparty": "->陳善云->家樂福超市 台北忠孝東二店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -377, "acctDelta": 0, "netDelta": -377, "income": 0, "expense": 377, "cashBalance": 7205, "acctBalance": 59016, "totalBalance": 66221}, {"id": 363, "date": "2026-04-27", "year": "2026", "month": "2026-04", "term": "第9屆", "item": "新網域ntut.app", "project": "網域與開發服務", "method": "現金", "person": "楊承諭", "counterparty": "->kevin(李圓凱）-> GoDaddy", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -470, "acctDelta": 0, "netDelta": -470, "income": 0, "expense": 470, "cashBalance": 6735, "acctBalance": 59016, "totalBalance": 65751}, {"id": 364, "date": "2026-05-07", "year": "2026", "month": "2026-05", "term": "第9屆", "item": "DB-9線", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->kevin(李圓凱)->源達科技股份有限公司", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -220, "acctDelta": 0, "netDelta": -220, "income": 0, "expense": 220, "cashBalance": 6515, "acctBalance": 59016, "totalBalance": 65531}, {"id": 365, "date": "2026-05-08", "year": "2026", "month": "2026-05", "term": "第9屆", "item": "投影布幕", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->kevin(李圓凱)->蝦皮", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -396, "acctDelta": 0, "netDelta": -396, "income": 0, "expense": 396, "cashBalance": 6119, "acctBalance": 59016, "totalBalance": 65135}, {"id": 366, "date": "2026-05-25", "year": "2026", "month": "2026-05", "term": "第9屆", "item": "Tapo C210 網路攝影機", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->Riley", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -300, "acctDelta": 0, "netDelta": -300, "income": 0, "expense": 300, "cashBalance": 5819, "acctBalance": 59016, "totalBalance": 64835}, {"id": 367, "date": "2026-06-11", "year": "2026", "month": "2026-06", "term": "第9屆", "item": "期末社員大會餐飲費用（零食）", "project": "社聚與活動", "method": "現金", "person": "楊承諭", "counterparty": "->康達盛通", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -431, "acctDelta": 0, "netDelta": -431, "income": 0, "expense": 431, "cashBalance": 5388, "acctBalance": 59016, "totalBalance": 64404}, {"id": 368, "date": "2026-06-21", "year": "2026", "month": "2026-06", "term": "第9屆", "item": "利息", "project": "學校與外部補助", "method": "郵局內部操作", "person": "郵局", "counterparty": "<-郵局利息", "txType": "income", "fundingSource": "銀行利息", "cashDelta": 0, "acctDelta": 246, "netDelta": 246, "income": 246, "expense": 0, "cashBalance": 5388, "acctBalance": 59262, "totalBalance": 64650}, {"id": 369, "date": "2026-07-01", "year": "2026", "month": "2026-07", "term": "第10屆", "item": "財務總結餘校正", "project": "期初與校正", "method": "財務計算", "person": "楊承諭", "counterparty": "清點帳務表", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -99, "acctDelta": 0, "netDelta": -99, "income": 0, "expense": 99, "cashBalance": 5289, "acctBalance": 59262, "totalBalance": 64551}, {"id": 370, "date": "2026-07-03", "year": "2026", "month": "2026-07", "term": "第10屆", "item": "ntut.club 網域續約", "project": "網域與開發服務", "method": "現金", "person": "楊承諭", "counterparty": "->Riley", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -509, "acctDelta": 0, "netDelta": -509, "income": 0, "expense": 509, "cashBalance": 4780, "acctBalance": 59262, "totalBalance": 64042}, {"id": 371, "date": "2026-07-11", "year": "2026", "month": "2026-07", "term": "第10屆", "item": "Apple Developer 年費", "project": "網域與開發服務", "method": "現金", "person": "楊承諭", "counterparty": "->Riley", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -3400, "acctDelta": 0, "netDelta": -3400, "income": 0, "expense": 3400, "cashBalance": 1380, "acctBalance": 59262, "totalBalance": 60642}, {"id": 372, "date": "2026-07-31", "year": "2026", "month": "2026-07", "term": "第10屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-楊承諭<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 1880, "acctBalance": 59262, "totalBalance": 61142}, {"id": 373, "date": "2026-08-16", "year": "2026", "month": "2026-08", "term": "第10屆", "item": "社團送舊", "project": "社聚與活動", "method": "轉帳", "person": "楊承諭", "counterparty": "->Bradly->LP->CAMPUS CAFE", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -2135, "acctDelta": 0, "netDelta": -2135, "income": 0, "expense": 2135, "cashBalance": -255, "acctBalance": 59262, "totalBalance": 59007}, {"id": 374, "date": "2026-08-19", "year": "2026", "month": "2026-08", "term": "第10屆", "item": "瓶蓋棒球社社博保證金代付款", "project": "社費與保證金", "method": "匯款", "person": "楊承諭", "counterparty": "<-瓶蓋棒球社", "txType": "income", "fundingSource": "外部贊助/補助", "cashDelta": 0, "acctDelta": 1000, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": -255, "acctBalance": 60262, "totalBalance": 60007}, {"id": 375, "date": "2026-08-20", "year": "2026", "month": "2026-08", "term": "第10屆", "item": "社團博覽會保證金", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "->學生會社團博覽會籌備小組", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1000, "acctDelta": 0, "netDelta": -1000, "income": 0, "expense": 1000, "cashBalance": -1255, "acctBalance": 60262, "totalBalance": 59007}, {"id": 376, "date": "2026-08-20", "year": "2026", "month": "2026-08", "term": "第10屆", "item": "瓶蓋棒球社社博保證金", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "->學生會社團博覽會籌備小組", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1000, "acctDelta": 0, "netDelta": -1000, "income": 0, "expense": 1000, "cashBalance": -2255, "acctBalance": 60262, "totalBalance": 58007}, {"id": 377, "date": "2026-09-03", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "新生營禮品(綠乖乖)X9", "project": "新生茶會與社博", "method": "現金", "person": "楊承諭", "counterparty": "->萬家福 桂林店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -540, "acctDelta": 0, "netDelta": -540, "income": 0, "expense": 540, "cashBalance": -2795, "acctBalance": 60262, "totalBalance": 57467}, {"id": 378, "date": "2026-09-03", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "新生營禮品(綠乖乖)X2", "project": "新生茶會與社博", "method": "現金", "person": "楊承諭", "counterparty": "->樂家康 台北忠孝東二店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -120, "acctDelta": 0, "netDelta": -120, "income": 0, "expense": 120, "cashBalance": -2915, "acctBalance": 60262, "totalBalance": 57347}, {"id": 379, "date": "2026-09-03", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "新生營禮品(綠乖乖)X3", "project": "新生茶會與社博", "method": "現金", "person": "楊承諭", "counterparty": "->樂家康 台北忠孝東店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -180, "acctDelta": 0, "netDelta": -180, "income": 0, "expense": 180, "cashBalance": -3095, "acctBalance": 60262, "totalBalance": 57167}, {"id": 380, "date": "2026-09-03", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "新生營禮品(綠乖乖)X2", "project": "新生茶會與社博", "method": "現金", "person": "楊承諭", "counterparty": "->樂家康 台北濟南店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -120, "acctDelta": 0, "netDelta": -120, "income": 0, "expense": 120, "cashBalance": -3215, "acctBalance": 60262, "totalBalance": 57047}, {"id": 381, "date": "2026-09-08", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "社博保證金退款", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-學生自治會", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 1000, "acctDelta": 0, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": -2215, "acctBalance": 60262, "totalBalance": 58047}, {"id": 382, "date": "2026-09-23", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "社團茶會社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員(14人)", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 7000, "acctDelta": 0, "netDelta": 7000, "income": 7000, "expense": 0, "cashBalance": 4785, "acctBalance": 60262, "totalBalance": 65047}, {"id": 383, "date": "2026-09-24", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "日乍天代墊款請款", "project": "其他項目", "method": "現金", "person": "楊承諭", "counterparty": "->楊承諭", "txType": "zero", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": 0, "netDelta": 0, "income": 0, "expense": 0, "cashBalance": 4785, "acctBalance": 60262, "totalBalance": 65047}, {"id": 384, "date": "2026-09-29", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 5285, "acctBalance": 60262, "totalBalance": 65547}, {"id": 385, "date": "2026-09-30", "year": "2026", "month": "2026-09", "term": "第10屆", "item": "社員入社", "project": "社費與保證金", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 500, "acctDelta": 0, "netDelta": 500, "income": 500, "expense": 0, "cashBalance": 5785, "acctBalance": 60262, "totalBalance": 66047}, {"id": 386, "date": "2026-10-14", "year": "2026", "month": "2026-10", "term": "第10屆", "item": "新生茶會紅豆餅", "project": "新生茶會與社博", "method": "現金", "person": "楊承諭", "counterparty": "->張皓淳->光華紅豆餅", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1000, "acctDelta": 0, "netDelta": -1000, "income": 0, "expense": 1000, "cashBalance": 4785, "acctBalance": 60262, "totalBalance": 65047}, {"id": 387, "date": "2026-10-14", "year": "2026", "month": "2026-10", "term": "第10屆", "item": "新生茶會飲料", "project": "新生茶會與社博", "method": "現金", "person": "楊承諭", "counterparty": "->Riley->拾玖茶屋 台北三創店", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -1266, "acctDelta": 0, "netDelta": -1266, "income": 0, "expense": 1266, "cashBalance": 3519, "acctBalance": 60262, "totalBalance": 63781}, {"id": 388, "date": "2026-10-14", "year": "2026", "month": "2026-10", "term": "第10屆", "item": "6.3mm轉3.5mm音源線（0923）", "project": "社辦設備與耗材", "method": "現金", "person": "楊承諭", "counterparty": "->Riley->今華電子", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": -30, "acctDelta": 0, "netDelta": -30, "income": 0, "expense": 30, "cashBalance": 3489, "acctBalance": 60262, "totalBalance": 63751}, {"id": 389, "date": "2026-11-10", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "更換郵局印鑑", "project": "內部調撥", "method": "郵局內部操作", "person": "郵局", "counterparty": "<-郵局", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -50, "netDelta": -50, "income": 0, "expense": 50, "cashBalance": 3489, "acctBalance": 60212, "totalBalance": 63701}, {"id": 390, "date": "2026-11-12", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "社團衣服x(10+20)", "project": "社辦設備與耗材", "method": "轉帳", "person": "楊承諭", "counterparty": "->Bacon->大學城", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -7245, "netDelta": -7245, "income": 0, "expense": 7245, "cashBalance": 3489, "acctBalance": 52967, "totalBalance": 56456}, {"id": 391, "date": "2026-11-15", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "蝸牛延長線&兩個轉接頭", "project": "社辦設備與耗材", "method": "匯款", "person": "楊承諭", "counterparty": "->Bacon->源達科技", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -1159, "netDelta": -1159, "income": 0, "expense": 1159, "cashBalance": 3489, "acctBalance": 51808, "totalBalance": 55297}, {"id": 392, "date": "2026-11-15", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "HDMI 擷取卡", "project": "社辦設備與耗材", "method": "匯款", "person": "楊承諭", "counterparty": "->Bacon->源達科技", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -680, "netDelta": -680, "income": 0, "expense": 680, "cashBalance": 3489, "acctBalance": 51128, "totalBalance": 54617}, {"id": 393, "date": "2026-11-18", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "綠乖乖經費", "project": "學校與外部補助", "method": "現金", "person": "楊承諭", "counterparty": "<-社員", "txType": "income", "fundingSource": "其他收入/退款", "cashDelta": 960, "acctDelta": 0, "netDelta": 960, "income": 960, "expense": 0, "cashBalance": 4449, "acctBalance": 51128, "totalBalance": 55577}, {"id": 394, "date": "2026-11-25", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "社員捐款", "project": "學校與外部補助", "method": "現金", "person": "楊承諭", "counterparty": "<-Riley", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 1, "acctDelta": 0, "netDelta": 1, "income": 1, "expense": 0, "cashBalance": 4450, "acctBalance": 51128, "totalBalance": 55578}, {"id": 395, "date": "2026-11-25", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "簡報筆&社辦文具", "project": "社辦設備與耗材", "method": "匯款", "person": "楊承諭", "counterparty": "->Bacon->10平方 大音忠孝", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -1143, "netDelta": -1143, "income": 0, "expense": 1143, "cashBalance": 4450, "acctBalance": 49985, "totalBalance": 54435}, {"id": 396, "date": "2026-11-25", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "簡報筆電池", "project": "社辦設備與耗材", "method": "匯款", "person": "楊承諭", "counterparty": "->Bacon-> 祥昌電子", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -39, "netDelta": -39, "income": 0, "expense": 39, "cashBalance": 4450, "acctBalance": 49946, "totalBalance": 54396}, {"id": 397, "date": "2026-11-25", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "1111 講師費 Bradly", "project": "社課與講座", "method": "匯款", "person": "楊承諭", "counterparty": "->Bacon->Bradly", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -500, "netDelta": -500, "income": 0, "expense": 500, "cashBalance": 4450, "acctBalance": 49446, "totalBalance": 53896}, {"id": 398, "date": "2026-11-25", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "1118 講師費 Bradly", "project": "社課與講座", "method": "匯款", "person": "楊承諭", "counterparty": "->Bacon->Bradly", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -500, "netDelta": -500, "income": 0, "expense": 500, "cashBalance": 4450, "acctBalance": 48946, "totalBalance": 53396}, {"id": 399, "date": "2026-11-25", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "1125 講師費 Zona", "project": "社課與講座", "method": "匯款", "person": "楊承諭", "counterparty": "->Bacon->Zona", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -1000, "netDelta": -1000, "income": 0, "expense": 1000, "cashBalance": 4450, "acctBalance": 47946, "totalBalance": 52396}, {"id": 400, "date": "2026-11-26", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "活動報告書印刷費", "project": "社課與講座", "method": "匯款", "person": "楊承諭", "counterparty": "->Bacon->吾印良品", "txType": "expense", "fundingSource": "非收入項目", "cashDelta": 0, "acctDelta": -20, "netDelta": -20, "income": 0, "expense": 20, "cashBalance": 4450, "acctBalance": 47926, "totalBalance": 52376}, {"id": 401, "date": "2026-11-26", "year": "2026", "month": "2026-11", "term": "第10屆", "item": "學長捐款", "project": "學校與外部補助", "method": "匯款", "person": "楊承諭", "counterparty": "<-Bradly", "txType": "income", "fundingSource": "社員入社/匯款", "cashDelta": 0, "acctDelta": 1000, "netDelta": 1000, "income": 1000, "expense": 0, "cashBalance": 4450, "acctBalance": 48926, "totalBalance": 53376}];
+
+    const fmtCurrency = (n) => {
+      const sign = n < 0 ? "-" : "";
+      return sign + "NT$ " + Math.abs(Math.round(n)).toLocaleString("zh-TW");
+    };
+
+    const state = {
+      term: "ALL",
+      year: "ALL",
+      startDate: "",
+      endDate: "",
+      project: "ALL",
+      txType: "ALL",
+      search: "",
+      trendMode: "term",
+      sortKey: "date",
+      sortDir: "desc",
+      page: 1,
+      pageSize: 25,
+    };
+
+    const charts = {
+      trend: null,
+      project: null,
+      source: null,
+      asset: null,
+    };
+
+    // 初始化下拉選單與快速按鈕
+    function initControls() {
+      const terms = [];
+      const termSet = new Set();
+      const years = new Set();
+      const projects = new Set();
+
+      RAW_DATA.forEach((r) => {
+        if (r.term && !termSet.has(r.term)) {
+          termSet.add(r.term);
+          terms.push(r.term);
+        }
+        if (r.year) years.add(r.year);
+        if (r.project) projects.add(r.project);
+      });
+
+      const termSelect = document.getElementById("termFilter");
+      terms.forEach((t) => {
+        const opt = document.createElement("option");
+        opt.value = t;
+        opt.textContent = t;
+        termSelect.appendChild(opt);
+      });
+
+      const yearSelect = document.getElementById("yearFilter");
+      Array.from(years).sort().reverse().forEach((y) => {
+        const opt = document.createElement("option");
+        opt.value = y;
+        opt.textContent = y + " 年";
+        yearSelect.appendChild(opt);
+      });
+
+      const projectSelect = document.getElementById("projectFilter");
+      const pillsWrap = document.getElementById("projectPills");
+
+      const allPill = document.createElement("button");
+      allPill.type = "button";
+      allPill.className = "pill active";
+      allPill.dataset.project = "ALL";
+      allPill.textContent = "全部";
+      pillsWrap.appendChild(allPill);
+
+      Array.from(projects).forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p;
+        opt.textContent = p;
+        projectSelect.appendChild(opt);
+
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "pill";
+        pill.dataset.project = p;
+        pill.textContent = p;
+        pillsWrap.appendChild(pill);
+      });
+
+      // 綁定事件
+      termSelect.addEventListener("change", (e) => {
+        state.term = e.target.value;
+        state.page = 1;
+        render();
+      });
+      yearSelect.addEventListener("change", (e) => {
+        state.year = e.target.value;
+        state.page = 1;
+        render();
+      });
+      document.getElementById("startDate").addEventListener("change", (e) => {
+        state.startDate = e.target.value;
+        state.page = 1;
+        render();
+      });
+      document.getElementById("endDate").addEventListener("change", (e) => {
+        state.endDate = e.target.value;
+        state.page = 1;
+        render();
+      });
+      projectSelect.addEventListener("change", (e) => {
+        setProjectFilter(e.target.value);
+      });
+      document.getElementById("txTypeFilter").addEventListener("change", (e) => {
+        state.txType = e.target.value;
+        state.page = 1;
+        render();
+      });
+      document.getElementById("searchInput").addEventListener("input", (e) => {
+        state.search = e.target.value.trim().toLowerCase();
+        state.page = 1;
+        render();
+      });
+
+      pillsWrap.addEventListener("click", (e) => {
+        const btn = e.target.closest(".pill");
+        if (!btn) return;
+        setProjectFilter(btn.dataset.project);
+      });
+
+      document.getElementById("trendGranularity").addEventListener("click", (e) => {
+        const btn = e.target.closest(".seg-btn");
+        if (!btn) return;
+        document.querySelectorAll("#trendGranularity .seg-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.trendMode = btn.dataset.mode;
+        renderTrendChart(getFilteredData());
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        state.term = "ALL";
+        state.year = "ALL";
+        state.startDate = "";
+        state.endDate = "";
+        state.project = "ALL";
+        state.txType = "ALL";
+        state.search = "";
+        state.page = 1;
+
+        termSelect.value = "ALL";
+        yearSelect.value = "ALL";
+        document.getElementById("startDate").value = "";
+        document.getElementById("endDate").value = "";
+        projectSelect.value = "ALL";
+        document.getElementById("txTypeFilter").value = "ALL";
+        document.getElementById("searchInput").value = "";
+        syncProjectPills();
+        render();
+      });
+
+      document.getElementById("exportCsvBtn").addEventListener("click", exportFilteredCsv);
+
+      document.querySelectorAll("thead th[data-sort]").forEach((th) => {
+        th.addEventListener("click", () => {
+          const key = th.dataset.sort;
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+          } else {
+            state.sortKey = key;
+            state.sortDir = key === "date" ? "desc" : "asc";
+          }
+          renderTable(getFilteredData());
+        });
+      });
+
+      document.getElementById("prevPageBtn").addEventListener("click", () => {
+        if (state.page > 1) {
+          state.page--;
+          renderTable(getFilteredData());
+        }
+      });
+      document.getElementById("nextPageBtn").addEventListener("click", () => {
+        const total = getFilteredData().length;
+        const maxPage = Math.max(1, Math.ceil(total / state.pageSize));
+        if (state.page < maxPage) {
+          state.page++;
+          renderTable(getFilteredData());
+        }
+      });
+    }
+
+    function setProjectFilter(project) {
+      state.project = project;
+      state.page = 1;
+      document.getElementById("projectFilter").value = project;
+      syncProjectPills();
+      render();
+    }
+
+    function syncProjectPills() {
+      document.querySelectorAll("#projectPills .pill").forEach((p) => {
+        p.classList.toggle("active", p.dataset.project === state.project);
+      });
+    }
+
+    function getFilteredData() {
+      return RAW_DATA.filter((r) => {
+        if (state.term !== "ALL" && r.term !== state.term) return false;
+        if (state.year !== "ALL" && r.year !== state.year) return false;
+        if (state.startDate && r.date && r.date < state.startDate) return false;
+        if (state.endDate && r.date && r.date > state.endDate) return false;
+        if (state.project !== "ALL" && r.project !== state.project) return false;
+
+        if (state.txType === "OPERATIONAL") {
+          if (r.txType === "transfer" || r.txType === "opening") return false;
+        } else if (state.txType !== "ALL" && r.txType !== state.txType) {
+          return false;
+        }
+
+        if (state.search) {
+          const hay = `${r.item} ${r.counterparty} ${r.person} ${r.project} ${r.method}`.toLowerCase();
+          if (!hay.includes(state.search)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderKPIs(rows) {
+      let totalIncome = 0;
+      let incomeCount = 0;
+      let totalExpense = 0;
+      let expenseCount = 0;
+
+      rows.forEach((r) => {
+        if (r.txType === "income") {
+          totalIncome += r.income;
+          incomeCount++;
+        } else if (r.txType === "expense") {
+          totalExpense += r.expense;
+          expenseCount++;
+        }
+      });
+
+      const net = totalIncome - totalExpense;
+      const latest = rows.length ? rows[rows.length - 1] : null;
+
+      document.getElementById("kpiIncome").textContent = fmtCurrency(totalIncome);
+      document.getElementById("kpiIncomeSub").textContent = `${incomeCount} 筆收入`;
+
+      document.getElementById("kpiExpense").textContent = fmtCurrency(totalExpense);
+      document.getElementById("kpiExpenseSub").textContent = `${expenseCount} 筆支出`;
+
+      const netEl = document.getElementById("kpiNet");
+      netEl.textContent = (net > 0 ? "+" : "") + fmtCurrency(net);
+      netEl.style.color = net >= 0 ? "var(--green)" : "var(--red)";
+      document.getElementById("kpiNetSub").textContent = `共篩選 ${rows.length} 筆紀錄`;
+
+      if (latest) {
+        document.getElementById("kpiBalance").textContent = fmtCurrency(latest.totalBalance);
+        document.getElementById("kpiBalanceSub").textContent =
+          `現鈔 ${fmtCurrency(latest.cashBalance)} ＋ 帳戶 ${fmtCurrency(latest.acctBalance)}（${latest.date}）`;
+      } else {
+        document.getElementById("kpiBalance").textContent = "NT$ 0";
+        document.getElementById("kpiBalanceSub").textContent = "無符合條件資料";
+      }
+    }
+
+    function renderTrendChart(rows) {
+      const mode = state.trendMode;
+      const groups = new Map();
+
+      rows.forEach((r) => {
+        const key = mode === "term" ? r.term : mode === "year" ? r.year : r.month;
+        if (!key) return;
+        if (!groups.has(key)) {
+          groups.set(key, { income: 0, expense: 0, balance: r.totalBalance });
+        }
+        const g = groups.get(key);
+        g.income += r.income;
+        g.expense += r.expense;
+        g.balance = r.totalBalance;
+      });
+
+      const labels = Array.from(groups.keys());
+      if (mode !== "term") labels.sort();
+
+      const incomes = labels.map((k) => groups.get(k).income);
+      const expenses = labels.map((k) => groups.get(k).expense);
+      const balances = labels.map((k) => groups.get(k).balance);
+
+      if (charts.trend) charts.trend.destroy();
+      const ctx = document.getElementById("trendChart");
+      charts.trend = new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: "bar",
+              label: "收入",
+              data: incomes,
+              backgroundColor: "rgba(5, 150, 105, 0.78)",
+              borderRadius: 6,
+              yAxisID: "y",
+            },
+            {
+              type: "bar",
+              label: "支出",
+              data: expenses,
+              backgroundColor: "rgba(220, 38, 38, 0.72)",
+              borderRadius: 6,
+              yAxisID: "y",
+            },
+            {
+              type: "line",
+              label: "期末總結餘",
+              data: balances,
+              borderColor: "#2563eb",
+              backgroundColor: "rgba(37, 99, 235, 0.12)",
+              borderWidth: 2.5,
+              pointRadius: 3.5,
+              tension: 0.25,
+              yAxisID: "y1",
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${fmtCurrency(ctx.parsed.y)}`,
+              },
+            },
+          },
+          scales: {
+            y: {
+              position: "left",
+              title: { display: true, text: "收支金額 (NT$)" },
+              ticks: { callback: (v) => v.toLocaleString("zh-TW") },
+            },
+            y1: {
+              position: "right",
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: "總結餘 (NT$)" },
+              ticks: { callback: (v) => v.toLocaleString("zh-TW") },
+            },
+          },
+        },
+      });
+    }
+
+    function renderProjectChart(rows) {
+      const map = new Map();
+      rows.forEach((r) => {
+        if (r.txType === "transfer" || r.txType === "opening") return;
+        if (!map.has(r.project)) map.set(r.project, { income: 0, expense: 0 });
+        const entry = map.get(r.project);
+        entry.income += r.income;
+        entry.expense += r.expense;
+      });
+
+      const entries = Array.from(map.entries()).sort(
+        (a, b) => (b[1].income + b[1].expense) - (a[1].income + a[1].expense)
+      );
+      const labels = entries.map((e) => e[0]);
+      const incomes = entries.map((e) => e[1].income);
+      const expenses = entries.map((e) => e[1].expense);
+
+      if (charts.project) charts.project.destroy();
+      const ctx = document.getElementById("projectChart");
+      charts.project = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "專案收入",
+              data: incomes,
+              backgroundColor: "rgba(5, 150, 105, 0.8)",
+              borderRadius: 5,
+            },
+            {
+              label: "專案支出",
+              data: expenses,
+              backgroundColor: "rgba(220, 38, 38, 0.75)",
+              borderRadius: 5,
+            },
+          ],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (!elements.length) return;
+            const clickedLabel = labels[elements[0].index];
+            setProjectFilter(state.project === clickedLabel ? "ALL" : clickedLabel);
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${fmtCurrency(ctx.parsed.x)}`,
+              },
+            },
+          },
+          scales: {
+            x: { ticks: { callback: (v) => v.toLocaleString("zh-TW") } },
+          },
+        },
+      });
+    }
+
+    function renderSourceChart(rows) {
+      const map = new Map();
+      rows.forEach((r) => {
+        if (r.txType !== "income" || r.income <= 0) return;
+        map.set(r.fundingSource, (map.get(r.fundingSource) || 0) + r.income);
+      });
+
+      const labels = Array.from(map.keys());
+      const values = labels.map((k) => map.get(k));
+      const palette = ["#2563eb", "#059669", "#f59e0b", "#7c3aed", "#06b6d4", "#ec4899"];
+
+      if (charts.source) charts.source.destroy();
+      charts.source = new Chart(document.getElementById("sourceChart"), {
+        type: "doughnut",
+        data: {
+          labels: labels.length ? labels : ["無收入資料"],
+          datasets: [
+            {
+              data: values.length ? values : [1],
+              backgroundColor: labels.length ? palette : ["#e2e8f0"],
+              borderWidth: 2,
+              borderColor: "#ffffff",
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "right" },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  if (!labels.length) return "無收入資料";
+                  const total = values.reduce((a, b) => a + b, 0);
+                  const pct = total ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
+                  return `${ctx.label}: ${fmtCurrency(ctx.parsed)} (${pct}%)`;
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderAssetChart(rows) {
+      const latest = rows.length ? rows[rows.length - 1] : null;
+      const cash = latest ? Math.max(0, latest.cashBalance) : 0;
+      const acct = latest ? Math.max(0, latest.acctBalance) : 0;
+
+      if (charts.asset) charts.asset.destroy();
+      charts.asset = new Chart(document.getElementById("assetChart"), {
+        type: "doughnut",
+        data: {
+          labels: ["手頭現鈔結餘", "社團帳戶結餘"],
+          datasets: [
+            {
+              data: cash + acct > 0 ? [cash, acct] : [1, 0],
+              backgroundColor: cash + acct > 0 ? ["#f59e0b", "#4f46e5"] : ["#e2e8f0", "#e2e8f0"],
+              borderWidth: 2,
+              borderColor: "#ffffff",
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "right" },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.label}: ${fmtCurrency(ctx.parsed)}`,
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderTable(rows) {
+      const sorted = [...rows].sort((a, b) => {
+        const va = a[state.sortKey];
+        const vb = b[state.sortKey];
+        let cmp = 0;
+        if (typeof va === "number" && typeof vb === "number") {
+          cmp = va - vb;
+        } else {
+          cmp = String(va || "").localeCompare(String(vb || ""), "zh-Hant");
+        }
+        return state.sortDir === "asc" ? cmp : -cmp;
+      });
+
+      const total = sorted.length;
+      const maxPage = Math.max(1, Math.ceil(total / state.pageSize));
+      if (state.page > maxPage) state.page = maxPage;
+
+      const startIdx = (state.page - 1) * state.pageSize;
+      const pageRows = sorted.slice(startIdx, startIdx + state.pageSize);
+
+      document.getElementById("tableCount").textContent = `（共 ${total} 筆）`;
+      document.getElementById("pageInfo").textContent = `第 ${state.page} / ${maxPage} 頁（顯示 ${pageRows.length} 筆）`;
+      document.getElementById("prevPageBtn").disabled = state.page <= 1;
+      document.getElementById("nextPageBtn").disabled = state.page >= maxPage;
+
+      const tbody = document.getElementById("txBody");
+      if (!pageRows.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="empty-state">找不到符合篩選條件的交易紀錄</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = pageRows
+        .map((r) => {
+          let amtClass = "amt-zero";
+          let amtText = "NT$ 0";
+          if (r.txType === "income") {
+            amtClass = "amt-pos";
+            amtText = "+" + fmtCurrency(r.income);
+          } else if (r.txType === "expense") {
+            amtClass = "amt-neg";
+            amtText = "-" + fmtCurrency(r.expense);
+          } else if (r.txType === "transfer") {
+            amtText = "調撥 " + fmtCurrency(Math.abs(r.cashDelta));
+          } else if (r.txType === "opening") {
+            amtText = "期初 " + fmtCurrency(r.netDelta);
+          }
+
+          const tagClass = r.txType === "transfer" ? "tag tag-transfer" : "tag";
+          return `
+            <tr>
+              <td style="white-space:nowrap;">${escapeHtml(r.date)}</td>
+              <td><span class="tag tag-term">${escapeHtml(r.term)}</span></td>
+              <td><span class="${tagClass}">${escapeHtml(r.project)}</span></td>
+              <td>${escapeHtml(r.item)}</td>
+              <td style="white-space:nowrap;">${escapeHtml(r.method)}</td>
+              <td style="white-space:nowrap;">${escapeHtml(r.person)}</td>
+              <td class="num ${amtClass}">${amtText}</td>
+              <td class="num">${fmtCurrency(r.cashBalance)}</td>
+              <td class="num">${fmtCurrency(r.acctBalance)}</td>
+              <td class="num" style="font-weight:700;">${fmtCurrency(r.totalBalance)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function exportFilteredCsv() {
+      const rows = getFilteredData();
+      const headers = ["日期", "屆別", "專案類別", "項目", "金流方式", "負責人", "對象", "收入", "支出", "現鈔結餘", "帳戶結餘", "總結餘"];
+      const csvLines = [headers.join(",")];
+      rows.forEach((r) => {
+        const vals = [
+          r.date, r.term, r.project, r.item, r.method, r.person, r.counterparty,
+          r.income, r.expense, r.cashBalance, r.acctBalance, r.totalBalance,
+        ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
+        csvLines.push(vals.join(","));
+      });
+      const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "社團財務篩選報表.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function render() {
+      const filtered = getFilteredData();
+      renderKPIs(filtered);
+      renderTrendChart(filtered);
+      renderProjectChart(filtered);
+      renderSourceChart(filtered);
+      renderAssetChart(filtered);
+      renderTable(filtered);
+    }
+
+    initControls();
+    render();
+  </script>
+</body>
+</html>
