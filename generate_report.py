@@ -18,6 +18,7 @@ from typing import Any
 
 CSV_PATH = Path("./歷年財務流水.csv")
 XLSX_PATH = Path("./歷年財務流水.xlsx")
+PROJECTS_DIR = Path("./專案")
 OUTPUT_PATH = Path("./index.html")
 
 
@@ -82,11 +83,151 @@ def normalize_term(raw: Any) -> str:
     return text
 
 
-def classify_project(item: str, method: str, net_delta: int, cash_delta: int, acct_delta: int) -> str:
-    """依項目名稱與金流特徵推斷專案/活動類別。"""
+def load_custom_projects(projects_dir: Path) -> list[dict[str, Any]]:
+    """從 ./專案 資料夾讀取各專案 .csv（依據表頭欄位解析品名、金額、備註），建立專案比對規則。"""
+    if not projects_dir.is_dir():
+        return []
+
+    alias_map: dict[str, list[str]] = {
+        "新生茶會": ["社團茶會"],
+        "AI軟體開發專題演講": ["AI軟體開發", "專題演講"],
+        "GIT教學": ["git"],
+    }
+
+    projects: list[dict[str, Any]] = []
+    for path in sorted(projects_dir.glob("*.csv")):
+        name = path.stem.strip()
+        if not name:
+            continue
+
+        date_range: tuple[str, str] | None = None
+        base_name = name
+        m = re.search(r"_(\d{2,3})-([12])$", name)
+        if m:
+            roc_year = int(m.group(1))
+            sem = m.group(2)
+            ad_year = roc_year + 1911
+            if sem == "1":
+                date_range = (f"{ad_year:04d}-08-01", f"{ad_year + 1:04d}-01-31")
+            else:
+                date_range = (f"{ad_year + 1:04d}-02-01", f"{ad_year + 1:04d}-07-31")
+            base_name = name[: m.start()].strip()
+
+        exact_pairs: set[tuple[str, str]] = set()
+        keywords: list[str] = [base_name.lower()] if base_name else []
+        for alias in alias_map.get(base_name, []):
+            if alias.lower() not in keywords:
+                keywords.append(alias.lower())
+
+        # 由 CSV 內容推導的精準規則：
+        # 1) date_item_rules: (mmdd, keyword) 例如 11/11講師費 -> ("1111", "講師費")
+        # 2) token_amount_rules: (token, amount) 例如 ("擷取", 680) 對應 HDMI 擷取卡
+        # 3) total_sum_keywords: 該專案各品項總價加總，若流水帳出現對應報帳/經費項目可一併歸類
+        date_item_rules: list[tuple[str, str]] = []
+        token_amount_rules: list[tuple[str, int]] = []
+        csv_total_sum = 0
+        csv_items_text: list[str] = []
+
+        if path.stat().st_size > 0:
+            with path.open("r", encoding="utf-8-sig", newline="") as f:
+                reader = csv.DictReader(f)
+                for row in reader:
+                    item_name = (row.get("品名") or "").strip()
+                    note_text = (row.get("備註") or "").strip()
+                    purpose_text = (row.get("用途") or "").strip()
+                    amount = parse_number(row.get("決算總價") or row.get("總價"))
+                    csv_total_sum += amount
+
+                    if not item_name:
+                        continue
+                    csv_items_text.append(f"{item_name} {note_text} {purpose_text}".lower())
+
+                    # 處理如 "11/11講師費"、"11/25講師費"
+                    dm = re.match(r"^(\d{1,2})/(\d{1,2})\s*(.+)$", item_name)
+                    if dm:
+                        mmdd = f"{int(dm.group(1)):02d}{int(dm.group(2)):02d}"
+                        topic = dm.group(3).strip().lower()
+                        date_item_rules.append((mmdd, topic))
+                        continue
+
+                    # 完整品名或備註關鍵字（長度 >= 2 才納入，避免單字誤判）
+                    for phrase in (item_name, note_text):
+                        p_low = phrase.strip().lower()
+                        if len(p_low) >= 2 and p_low not in ("文具類", "課程錄影使用", "接場地擴音設備", "配合延長線使用", "提供上課講師用", "非電腦教室提供上課使用筆電"):
+                            if p_low not in keywords:
+                                keywords.append(p_low)
+
+                    # 針對常見複合詞提取核心詞根與金額輔助比對
+                    for stem in ("擷取", "音源", "延長線", "轉接頭", "簡報筆", "紅豆餅", "乖乖"):
+                        if stem in item_name:
+                            if stem in ("擷取", "音源") and amount > 0:
+                                token_amount_rules.append((stem, amount))
+                            elif stem not in ("轉接頭",) and stem not in keywords:
+                                keywords.append(stem)
+
+                    if "文具" in note_text and "文具" not in keywords:
+                        keywords.append("文具")
+
+        projects.append({
+            "name": name,
+            "baseName": base_name,
+            "dateRange": date_range,
+            "exactPairs": exact_pairs,
+            "keywords": keywords,
+            "dateItemRules": date_item_rules,
+            "tokenAmountRules": token_amount_rules,
+            "csvTotalSum": csv_total_sum,
+            "csvItemsText": " ".join(csv_items_text),
+        })
+
+    return projects
+
+
+def classify_project(
+    item: str,
+    date_str: str,
+    method: str,
+    net_delta: int,
+    cash_delta: int,
+    acct_delta: int,
+    custom_projects: list[dict[str, Any]] | None = None,
+) -> str:
+    """依 ./專案 定義、項目名稱與金流特徵推斷專案/活動類別。"""
     if net_delta == 0 and cash_delta != 0 and cash_delta == -acct_delta:
         return "內部調撥"
+
     lowered = item.lower()
+
+    # 優先排除期初與校正，避免被活動關鍵字誤歸類
+    for kw in PROJECT_RULES[0][1]:
+        if kw.lower() in lowered:
+            return "期初與校正"
+
+    if custom_projects:
+        for proj in custom_projects:
+            if (date_str, item) in proj["exactPairs"]:
+                return proj["name"]
+
+        for proj in custom_projects:
+            dr = proj["dateRange"]
+            if dr and date_str and not (dr[0] <= date_str <= dr[1]):
+                continue
+
+            # 1) 日期型品名比對（如 11/11講師費 -> 1111 講師費）
+            for mmdd, topic in proj["dateItemRules"]:
+                if mmdd in lowered and topic in lowered:
+                    return proj["name"]
+
+            # 2) 核心詞根 + 金額比對（如 擷取 + 680、音源 + 30）
+            for stem, amt in proj["tokenAmountRules"]:
+                if stem in lowered and abs(net_delta) == amt:
+                    return proj["name"]
+
+            # 3) 一般關鍵字比對
+            for kw in proj["keywords"]:
+                if kw and kw in lowered:
+                    return proj["name"]
+
     for category, keywords in PROJECT_RULES:
         for kw in keywords:
             if kw.lower() in lowered:
@@ -138,7 +279,10 @@ def pad_row(row: list[Any], length: int = 23) -> list[Any]:
     return row + [None] * (length - len(row))
 
 
-def transform_rows(raw_rows: list[list[Any]]) -> list[dict[str, Any]]:
+def transform_rows(
+    raw_rows: list[list[Any]],
+    custom_projects: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """將原始表格列轉換為結構化交易紀錄清單。"""
     records: list[dict[str, Any]] = []
     current_term = "未分類屆別"
@@ -192,7 +336,9 @@ def transform_rows(raw_rows: list[list[Any]]) -> list[dict[str, Any]]:
         else:
             tx_type = "zero"
 
-        project = classify_project(item, method, net_delta, cash_delta, acct_delta)
+        project = classify_project(
+            item, date_str, method, net_delta, cash_delta, acct_delta, custom_projects
+        )
 
         # 資金來源標籤（主要用於收入分析）
         if acct_osa > 0:
@@ -786,6 +932,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   <script>
     const RAW_DATA = __DATA_JSON__;
+    const CUSTOM_PROJECTS = __CUSTOM_PROJECTS_JSON__;
 
     const fmtCurrency = (n) => {
       const sign = n < 0 ? "-" : "";
@@ -819,7 +966,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const terms = [];
       const termSet = new Set();
       const years = new Set();
-      const projects = new Set();
+      const projects = new Set(CUSTOM_PROJECTS);
 
       RAW_DATA.forEach((r) => {
         if (r.term && !termSet.has(r.term)) {
@@ -1386,11 +1533,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 """
 
 
-def build_html(records: list[dict[str, Any]], source_name: str) -> str:
+def build_html(
+    records: list[dict[str, Any]],
+    source_name: str,
+    custom_project_names: list[str] | None = None,
+) -> str:
     generated_at = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     data_json = json.dumps(records, ensure_ascii=False)
+    custom_projects_json = json.dumps(custom_project_names or [], ensure_ascii=False)
     html = (
         HTML_TEMPLATE.replace("__DATA_JSON__", data_json)
+        .replace("__CUSTOM_PROJECTS_JSON__", custom_projects_json)
         .replace("__SOURCE_NAME__", source_name)
         .replace("__GENERATED_AT__", generated_at)
     )
@@ -1401,17 +1554,21 @@ def main() -> int:
     source_path, fmt = find_source_file()
     print(f"讀取財務資料來源：{source_path} ({fmt.upper()})")
 
+    custom_projects = load_custom_projects(PROJECTS_DIR)
+    if custom_projects:
+        print(f"載入自訂專案（{PROJECTS_DIR}）：{', '.join(p['name'] for p in custom_projects)}")
+
     if fmt == "csv":
         raw_rows = load_rows_from_csv(source_path)
     else:
         raw_rows = load_rows_from_xlsx(source_path)
 
-    records = transform_rows(raw_rows)
+    records = transform_rows(raw_rows, custom_projects)
     if not records:
         print("警告：未解析到任何有效交易紀錄。", file=sys.stderr)
         return 1
 
-    html = build_html(records, source_path.name)
+    html = build_html(records, source_path.name, [p["name"] for p in custom_projects])
     OUTPUT_PATH.write_text(html, encoding="utf-8")
 
     total_income = sum(r["income"] for r in records)
