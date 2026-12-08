@@ -304,6 +304,7 @@ def transform_rows(
         method = "" if r[2] is None else str(r[2]).strip()
         person = "" if r[3] is None else str(r[3]).strip()
         counterparty = "" if r[4] is None else str(r[4]).strip()
+        note = "" if r[21] is None else str(r[21]).strip()
 
         # 現鈔變動
         cash_member = parse_number(r[5])
@@ -380,6 +381,7 @@ def transform_rows(
             "cashBalance": cash_balance,
             "acctBalance": acct_balance,
             "totalBalance": total_balance,
+            "note": note,
         })
 
     return records
@@ -409,8 +411,65 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       --amber: #d97706;
       --amber-soft: #fffbeb;
       --indigo: #4f46e5;
+      --row-border: #f1f5f9;
+      --row-hover: #f8fafc;
+      --tag-term-bg: #f1f5f9;
+      --tag-term-fg: #475569;
       --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
       --radius: 14px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #293548;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.16);
+      --green: #34d399;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --red: #f87171;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --indigo: #818cf8;
+      --row-border: #1e293b;
+      --row-hover: #1a2436;
+      --tag-term-bg: #1e293b;
+      --tag-term-fg: #cbd5e1;
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch-label input {
+      accent-color: var(--primary);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+      margin: 0;
+    }
+    [data-theme="dark"] .seg-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+    }
+    [data-theme="dark"] .field select:focus,
+    [data-theme="dark"] .field input:focus {
+      background: var(--surface);
     }
 
     * { box-sizing: border-box; }
@@ -705,10 +764,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     thead th:hover { color: var(--text); }
     tbody td {
       padding: 9px 12px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--row-border);
       vertical-align: top;
     }
-    tbody tr:hover { background: #f8fafc; }
+    tbody tr:hover { background: var(--row-hover); }
     .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .amt-pos { color: var(--green); font-weight: 700; }
     .amt-neg { color: var(--red); font-weight: 700; }
@@ -725,8 +784,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       white-space: nowrap;
     }
     .tag-term {
-      background: #f1f5f9;
-      color: #475569;
+      background: var(--tag-term-bg);
+      color: var(--tag-term-fg);
     }
     .tag-transfer {
       background: var(--amber-soft);
@@ -762,6 +821,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="meta-badges">
         <span class="badge" id="sourceBadge">資料來源：__SOURCE_NAME__</span>
         <span class="badge" id="updatedBadge">產生時間：__GENERATED_AT__</span>
+        <button class="btn" id="themeToggleBtn" type="button">🌙 暗黑模式</button>
       </div>
     </header>
 
@@ -899,7 +959,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <section class="card">
       <div class="table-head">
         <h3>交易明細表 <span id="tableCount" style="color: var(--muted); font-weight: 500; font-size: 0.88rem;"></span></h3>
-        <div style="font-size: 0.82rem; color: var(--muted);">點擊欄位標題可排序</div>
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <label class="switch-label">
+            <input type="checkbox" id="showNotesToggle" />
+            <span>顯示備註</span>
+          </label>
+          <span style="font-size: 0.82rem; color: var(--muted);">點擊欄位標題可排序</span>
+        </div>
       </div>
       <div class="table-scroll">
         <table>
@@ -915,6 +981,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <th data-sort="cashBalance" class="num">現鈔結餘</th>
               <th data-sort="acctBalance" class="num">帳戶結餘</th>
               <th data-sort="totalBalance" class="num">總結餘</th>
+              <th id="noteHeader" style="display:none;">備註</th>
             </tr>
           </thead>
           <tbody id="txBody"></tbody>
@@ -952,7 +1019,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       sortDir: "desc",
       page: 1,
       pageSize: 25,
+      darkMode: localStorage.getItem("npc_dark_mode") === "true",
+      showNotes: localStorage.getItem("npc_show_notes") === "true",
     };
+
+    function applyTheme() {
+      document.documentElement.dataset.theme = state.darkMode ? "dark" : "light";
+      const btn = document.getElementById("themeToggleBtn");
+      if (btn) {
+        btn.textContent = state.darkMode ? "☀️ 淺色模式" : "🌙 暗黑模式";
+      }
+      if (window.Chart) {
+        Chart.defaults.color = state.darkMode ? "#cbd5e1" : "#475569";
+        Chart.defaults.borderColor = state.darkMode ? "#293548" : "#e2e8f0";
+      }
+    }
 
     const charts = {
       trend: null,
@@ -1103,6 +1184,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         });
       });
 
+      const showNotesToggle = document.getElementById("showNotesToggle");
+      showNotesToggle.checked = state.showNotes;
+      showNotesToggle.addEventListener("change", (e) => {
+        state.showNotes = e.target.checked;
+        localStorage.setItem("npc_show_notes", String(state.showNotes));
+        renderTable(getFilteredData());
+      });
+
+      document.getElementById("themeToggleBtn").addEventListener("click", () => {
+        state.darkMode = !state.darkMode;
+        localStorage.setItem("npc_dark_mode", String(state.darkMode));
+        applyTheme();
+        render();
+      });
+
       document.getElementById("prevPageBtn").addEventListener("click", () => {
         if (state.page > 1) {
           state.page--;
@@ -1148,7 +1244,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
 
         if (state.search) {
-          const hay = `${r.item} ${r.counterparty} ${r.person} ${r.project} ${r.method}`.toLowerCase();
+          const notePart = state.showNotes ? ` ${r.note}` : "";
+          const hay = `${r.item} ${r.counterparty} ${r.person} ${r.project} ${r.method}${notePart}`.toLowerCase();
           if (!hay.includes(state.search)) return false;
         }
         return true;
@@ -1363,7 +1460,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               data: values.length ? values : [1],
               backgroundColor: labels.length ? palette : ["#e2e8f0"],
               borderWidth: 2,
-              borderColor: "#ffffff",
+              borderColor: state.darkMode ? "#111827" : "#ffffff",
             },
           ],
         },
@@ -1402,7 +1499,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               data: cash + acct > 0 ? [cash, acct] : [1, 0],
               backgroundColor: cash + acct > 0 ? ["#f59e0b", "#4f46e5"] : ["#e2e8f0", "#e2e8f0"],
               borderWidth: 2,
-              borderColor: "#ffffff",
+              borderColor: state.darkMode ? "#111827" : "#ffffff",
             },
           ],
         },
@@ -1446,9 +1543,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById("prevPageBtn").disabled = state.page <= 1;
       document.getElementById("nextPageBtn").disabled = state.page >= maxPage;
 
+      const noteHeader = document.getElementById("noteHeader");
+      if (noteHeader) {
+        noteHeader.style.display = state.showNotes ? "" : "none";
+      }
+
       const tbody = document.getElementById("txBody");
       if (!pageRows.length) {
-        tbody.innerHTML = `<tr><td colspan="10" class="empty-state">找不到符合篩選條件的交易紀錄</td></tr>`;
+        const cols = state.showNotes ? 11 : 10;
+        tbody.innerHTML = `<tr><td colspan="${cols}" class="empty-state">找不到符合篩選條件的交易紀錄</td></tr>`;
         return;
       }
 
@@ -1481,6 +1584,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <td class="num">${fmtCurrency(r.cashBalance)}</td>
               <td class="num">${fmtCurrency(r.acctBalance)}</td>
               <td class="num" style="font-weight:700;">${fmtCurrency(r.totalBalance)}</td>
+              ${state.showNotes ? `<td style="color:var(--muted); max-width:240px;">${escapeHtml(r.note)}</td>` : ""}
             </tr>
           `;
         })
@@ -1498,12 +1602,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function exportFilteredCsv() {
       const rows = getFilteredData();
       const headers = ["日期", "屆別", "專案類別", "項目", "金流方式", "負責人", "對象", "收入", "支出", "現鈔結餘", "帳戶結餘", "總結餘"];
+      if (state.showNotes) headers.push("備註");
       const csvLines = [headers.join(",")];
       rows.forEach((r) => {
-        const vals = [
+        const rawVals = [
           r.date, r.term, r.project, r.item, r.method, r.person, r.counterparty,
           r.income, r.expense, r.cashBalance, r.acctBalance, r.totalBalance,
-        ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
+        ];
+        if (state.showNotes) rawVals.push(r.note);
+        const vals = rawVals.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
         csvLines.push(vals.join(","));
       });
       const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -1525,6 +1632,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       renderTable(filtered);
     }
 
+    applyTheme();
     initControls();
     render();
   </script>
