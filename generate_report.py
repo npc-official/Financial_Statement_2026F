@@ -72,6 +72,17 @@ def parse_date(val: Any) -> str:
     if m:
         y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
         return f"{y:04d}-{mo:02d}-{d:02d}"
+    # 支援 JS Date 字串，例如 "Wed Dec 09 2026 08:00:00 GMT+0800 (GMT+08:00)"
+    jm = re.match(r"^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b", text)
+    if jm:
+        months = {
+            "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
+            "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
+        }
+        mo = months.get(jm.group(1).title())
+        if mo:
+            d, y = int(jm.group(2)), int(jm.group(3))
+            return f"{y:04d}-{mo:02d}-{d:02d}"
     return text
 
 
@@ -286,6 +297,8 @@ def transform_rows(
     """將原始表格列轉換為結構化交易紀錄清單（自動相容含或不含「狀態」欄）。"""
     records: list[dict[str, Any]] = []
     current_term = "未分類屆別"
+    running_cash = 0
+    running_acct = 0
 
     header0 = [str(c).strip() if c is not None else "" for c in (raw_rows[0] if raw_rows else [])]
     has_status = len(header0) > 0 and header0[0] == "狀態"
@@ -316,8 +329,14 @@ def transform_rows(
         cash_member = parse_number(r[5 + off])
         cash_external = parse_number(r[6 + off])
         cash_control = parse_number(r[7 + off])
-        cash_balance = parse_number(r[8 + off])
         cash_delta = cash_member + cash_external + cash_control
+        running_cash += cash_delta
+        raw_cash_bal = r[8 + off]
+        if raw_cash_bal is not None and str(raw_cash_bal).strip() != "":
+            cash_balance = parse_number(raw_cash_bal)
+            running_cash = cash_balance
+        else:
+            cash_balance = running_cash
 
         # 社團帳戶變動
         acct_general = parse_number(r[9 + off])
@@ -325,10 +344,20 @@ def transform_rows(
         acct_member = parse_number(r[13 + off])
         acct_osa = parse_number(r[15 + off])    # 課諮組/課指組經費
         acct_csie = parse_number(r[17 + off])   # 資工系經費
-        acct_balance = parse_number(r[19 + off])
         acct_delta = acct_general + acct_external + acct_member + acct_osa + acct_csie
+        running_acct += acct_delta
+        raw_acct_bal = r[19 + off]
+        if raw_acct_bal is not None and str(raw_acct_bal).strip() != "":
+            acct_balance = parse_number(raw_acct_bal)
+            running_acct = acct_balance
+        else:
+            acct_balance = running_acct
 
-        total_balance = parse_number(r[20 + off])
+        raw_tot_bal = r[20 + off]
+        if raw_tot_bal is not None and str(raw_tot_bal).strip() != "":
+            total_balance = parse_number(raw_tot_bal)
+        else:
+            total_balance = cash_balance + acct_balance
         net_delta = cash_delta + acct_delta
 
         # 交易類型判定
@@ -974,6 +1003,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <h3>交易明細表 <span id="tableCount" style="color: var(--muted); font-weight: 500; font-size: 0.88rem;"></span></h3>
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
           <label class="switch-label">
+            <input type="checkbox" id="showStatusToggle" />
+            <span>顯示狀態</span>
+          </label>
+          <label class="switch-label">
             <input type="checkbox" id="showNotesToggle" />
             <span>顯示備註</span>
           </label>
@@ -984,7 +1017,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <table>
           <thead>
             <tr>
-              <th data-sort="status">狀態</th>
+              <th id="statusHeader" data-sort="status" style="display:none;">狀態</th>
               <th data-sort="date">日期 ↕</th>
               <th data-sort="term">屆別</th>
               <th data-sort="project">專案類別</th>
@@ -1035,6 +1068,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       page: 1,
       pageSize: 25,
       darkMode: localStorage.getItem("npc_dark_mode") === "true",
+      showStatus: localStorage.getItem("npc_show_status") === "true",
       showNotes: localStorage.getItem("npc_show_notes") === "true",
     };
 
@@ -1214,6 +1248,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           }
           renderTable(getFilteredData());
         });
+      });
+
+      const showStatusToggle = document.getElementById("showStatusToggle");
+      showStatusToggle.checked = state.showStatus;
+      showStatusToggle.addEventListener("change", (e) => {
+        state.showStatus = e.target.checked;
+        localStorage.setItem("npc_show_status", String(state.showStatus));
+        renderTable(getFilteredData());
       });
 
       const showNotesToggle = document.getElementById("showNotesToggle");
@@ -1576,6 +1618,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById("prevPageBtn").disabled = state.page <= 1;
       document.getElementById("nextPageBtn").disabled = state.page >= maxPage;
 
+      const statusHeader = document.getElementById("statusHeader");
+      if (statusHeader) {
+        statusHeader.style.display = state.showStatus ? "" : "none";
+      }
+
       const noteHeader = document.getElementById("noteHeader");
       if (noteHeader) {
         noteHeader.style.display = state.showNotes ? "" : "none";
@@ -1583,7 +1630,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       const tbody = document.getElementById("txBody");
       if (!pageRows.length) {
-        const cols = state.showNotes ? 12 : 11;
+        const cols = 10 + (state.showStatus ? 1 : 0) + (state.showNotes ? 1 : 0);
         tbody.innerHTML = `<tr><td colspan="${cols}" class="empty-state">找不到符合篩選條件的交易紀錄</td></tr>`;
         return;
       }
@@ -1610,7 +1657,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             : "background:var(--green-soft); color:var(--green);";
           return `
             <tr>
-              <td style="white-space:nowrap;"><span class="tag" style="${statusStyle}">${escapeHtml(r.status || "-")}</span></td>
+              ${state.showStatus ? `<td style="white-space:nowrap;"><span class="tag" style="${statusStyle}">${escapeHtml(r.status || "-")}</span></td>` : ""}
               <td style="white-space:nowrap;">${escapeHtml(r.date)}</td>
               <td><span class="tag tag-term">${escapeHtml(r.term)}</span></td>
               <td><span class="${tagClass}">${escapeHtml(r.project)}</span></td>
@@ -1638,14 +1685,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     function exportFilteredCsv() {
       const rows = getFilteredData();
-      const headers = ["狀態", "日期", "屆別", "專案類別", "項目", "金流方式", "負責人", "對象", "收入", "支出", "現鈔結餘", "帳戶結餘", "總結餘"];
+      const headers = [];
+      if (state.showStatus) headers.push("狀態");
+      headers.push("日期", "屆別", "專案類別", "項目", "金流方式", "負責人", "對象", "收入", "支出", "現鈔結餘", "帳戶結餘", "總結餘");
       if (state.showNotes) headers.push("備註");
       const csvLines = [headers.join(",")];
       rows.forEach((r) => {
-        const rawVals = [
-          r.status, r.date, r.term, r.project, r.item, r.method, r.person, r.counterparty,
+        const rawVals = [];
+        if (state.showStatus) rawVals.push(r.status);
+        rawVals.push(
+          r.date, r.term, r.project, r.item, r.method, r.person, r.counterparty,
           r.income, r.expense, r.cashBalance, r.acctBalance, r.totalBalance,
-        ];
+        );
         if (state.showNotes) rawVals.push(r.note);
         const vals = rawVals.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
         csvLines.push(vals.join(","));

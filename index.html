@@ -431,7 +431,7 @@
       </div>
       <div class="meta-badges">
         <span class="badge" id="sourceBadge">資料來源：歷年財務流水.xlsx</span>
-        <span class="badge" id="updatedBadge">產生時間：2026-12-09 13:44</span>
+        <span class="badge" id="updatedBadge">產生時間：2026-12-09 13:51</span>
         <button class="btn" id="themeToggleBtn" type="button">🌙 暗黑模式</button>
       </div>
     </header>
@@ -578,6 +578,10 @@
         <h3>交易明細表 <span id="tableCount" style="color: var(--muted); font-weight: 500; font-size: 0.88rem;"></span></h3>
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
           <label class="switch-label">
+            <input type="checkbox" id="showStatusToggle" />
+            <span>顯示狀態</span>
+          </label>
+          <label class="switch-label">
             <input type="checkbox" id="showNotesToggle" />
             <span>顯示備註</span>
           </label>
@@ -588,7 +592,7 @@
         <table>
           <thead>
             <tr>
-              <th data-sort="status">狀態</th>
+              <th id="statusHeader" data-sort="status" style="display:none;">狀態</th>
               <th data-sort="date">日期 ↕</th>
               <th data-sort="term">屆別</th>
               <th data-sort="project">專案類別</th>
@@ -639,6 +643,7 @@
       page: 1,
       pageSize: 25,
       darkMode: localStorage.getItem("npc_dark_mode") === "true",
+      showStatus: localStorage.getItem("npc_show_status") === "true",
       showNotes: localStorage.getItem("npc_show_notes") === "true",
     };
 
@@ -818,6 +823,14 @@
           }
           renderTable(getFilteredData());
         });
+      });
+
+      const showStatusToggle = document.getElementById("showStatusToggle");
+      showStatusToggle.checked = state.showStatus;
+      showStatusToggle.addEventListener("change", (e) => {
+        state.showStatus = e.target.checked;
+        localStorage.setItem("npc_show_status", String(state.showStatus));
+        renderTable(getFilteredData());
       });
 
       const showNotesToggle = document.getElementById("showNotesToggle");
@@ -1180,6 +1193,11 @@
       document.getElementById("prevPageBtn").disabled = state.page <= 1;
       document.getElementById("nextPageBtn").disabled = state.page >= maxPage;
 
+      const statusHeader = document.getElementById("statusHeader");
+      if (statusHeader) {
+        statusHeader.style.display = state.showStatus ? "" : "none";
+      }
+
       const noteHeader = document.getElementById("noteHeader");
       if (noteHeader) {
         noteHeader.style.display = state.showNotes ? "" : "none";
@@ -1187,7 +1205,7 @@
 
       const tbody = document.getElementById("txBody");
       if (!pageRows.length) {
-        const cols = state.showNotes ? 12 : 11;
+        const cols = 10 + (state.showStatus ? 1 : 0) + (state.showNotes ? 1 : 0);
         tbody.innerHTML = `<tr><td colspan="${cols}" class="empty-state">找不到符合篩選條件的交易紀錄</td></tr>`;
         return;
       }
@@ -1214,7 +1232,7 @@
             : "background:var(--green-soft); color:var(--green);";
           return `
             <tr>
-              <td style="white-space:nowrap;"><span class="tag" style="${statusStyle}">${escapeHtml(r.status || "-")}</span></td>
+              ${state.showStatus ? `<td style="white-space:nowrap;"><span class="tag" style="${statusStyle}">${escapeHtml(r.status || "-")}</span></td>` : ""}
               <td style="white-space:nowrap;">${escapeHtml(r.date)}</td>
               <td><span class="tag tag-term">${escapeHtml(r.term)}</span></td>
               <td><span class="${tagClass}">${escapeHtml(r.project)}</span></td>
@@ -1242,14 +1260,18 @@
 
     function exportFilteredCsv() {
       const rows = getFilteredData();
-      const headers = ["狀態", "日期", "屆別", "專案類別", "項目", "金流方式", "負責人", "對象", "收入", "支出", "現鈔結餘", "帳戶結餘", "總結餘"];
+      const headers = [];
+      if (state.showStatus) headers.push("狀態");
+      headers.push("日期", "屆別", "專案類別", "項目", "金流方式", "負責人", "對象", "收入", "支出", "現鈔結餘", "帳戶結餘", "總結餘");
       if (state.showNotes) headers.push("備註");
       const csvLines = [headers.join(",")];
       rows.forEach((r) => {
-        const rawVals = [
-          r.status, r.date, r.term, r.project, r.item, r.method, r.person, r.counterparty,
+        const rawVals = [];
+        if (state.showStatus) rawVals.push(r.status);
+        rawVals.push(
+          r.date, r.term, r.project, r.item, r.method, r.person, r.counterparty,
           r.income, r.expense, r.cashBalance, r.acctBalance, r.totalBalance,
-        ];
+        );
         if (state.showNotes) rawVals.push(r.note);
         const vals = rawVals.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
         csvLines.push(vals.join(","));
