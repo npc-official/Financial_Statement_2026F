@@ -283,17 +283,23 @@ def transform_rows(
     raw_rows: list[list[Any]],
     custom_projects: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """將原始表格列轉換為結構化交易紀錄清單。"""
+    """將原始表格列轉換為結構化交易紀錄清單（自動相容含或不含「狀態」欄）。"""
     records: list[dict[str, Any]] = []
     current_term = "未分類屆別"
 
+    header0 = [str(c).strip() if c is not None else "" for c in (raw_rows[0] if raw_rows else [])]
+    has_status = len(header0) > 0 and header0[0] == "狀態"
+    off = 1 if has_status else 0
+    row_width = 24 if has_status else 23
+
     # 前兩列為表頭
     for idx, raw in enumerate(raw_rows[2:], start=1):
-        r = pad_row(raw, 23)
-        date_str = parse_date(r[0])
-        item = "" if r[1] is None else str(r[1]).strip()
+        r = pad_row(raw, row_width)
+        status = "" if not has_status or r[0] is None else str(r[0]).strip()
+        date_str = parse_date(r[0 + off])
+        item = "" if r[1 + off] is None else str(r[1 + off]).strip()
 
-        term_marker = normalize_term(r[22])
+        term_marker = normalize_term(r[22 + off])
         if term_marker:
             current_term = term_marker
 
@@ -301,28 +307,28 @@ def transform_rows(
         if not date_str and not item:
             continue
 
-        method = "" if r[2] is None else str(r[2]).strip()
-        person = "" if r[3] is None else str(r[3]).strip()
-        counterparty = "" if r[4] is None else str(r[4]).strip()
-        note = "" if r[21] is None else str(r[21]).strip()
+        method = "" if r[2 + off] is None else str(r[2 + off]).strip()
+        person = "" if r[3 + off] is None else str(r[3 + off]).strip()
+        counterparty = "" if r[4 + off] is None else str(r[4 + off]).strip()
+        note = "" if r[21 + off] is None else str(r[21 + off]).strip()
 
         # 現鈔變動
-        cash_member = parse_number(r[5])
-        cash_external = parse_number(r[6])
-        cash_control = parse_number(r[7])
-        cash_balance = parse_number(r[8])
+        cash_member = parse_number(r[5 + off])
+        cash_external = parse_number(r[6 + off])
+        cash_control = parse_number(r[7 + off])
+        cash_balance = parse_number(r[8 + off])
         cash_delta = cash_member + cash_external + cash_control
 
         # 社團帳戶變動
-        acct_general = parse_number(r[9])
-        acct_external = parse_number(r[11])
-        acct_member = parse_number(r[13])
-        acct_osa = parse_number(r[15])    # 課諮組/課指組經費
-        acct_csie = parse_number(r[17])   # 資工系經費
-        acct_balance = parse_number(r[19])
+        acct_general = parse_number(r[9 + off])
+        acct_external = parse_number(r[11 + off])
+        acct_member = parse_number(r[13 + off])
+        acct_osa = parse_number(r[15 + off])    # 課諮組/課指組經費
+        acct_csie = parse_number(r[17 + off])   # 資工系經費
+        acct_balance = parse_number(r[19 + off])
         acct_delta = acct_general + acct_external + acct_member + acct_osa + acct_csie
 
-        total_balance = parse_number(r[20])
+        total_balance = parse_number(r[20 + off])
         net_delta = cash_delta + acct_delta
 
         # 交易類型判定
@@ -362,6 +368,7 @@ def transform_rows(
 
         records.append({
             "id": idx,
+            "status": status,
             "date": date_str,
             "year": year,
             "month": month,
@@ -873,6 +880,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </select>
         </div>
         <div class="field">
+          <label for="statusFilter">核銷 / 狀態</label>
+          <select id="statusFilter">
+            <option value="ALL">全部狀態</option>
+          </select>
+        </div>
+        <div class="field">
           <label for="searchInput">關鍵字搜尋（項目 / 對象 / 負責人）</label>
           <input type="text" id="searchInput" placeholder="例如：茶會、MLCC、講師費、社費" />
         </div>
@@ -971,6 +984,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <table>
           <thead>
             <tr>
+              <th data-sort="status">狀態</th>
               <th data-sort="date">日期 ↕</th>
               <th data-sort="term">屆別</th>
               <th data-sort="project">專案類別</th>
@@ -1013,6 +1027,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       endDate: "",
       project: "ALL",
       txType: "ALL",
+      status: "ALL",
       search: "",
       trendMode: "term",
       sortKey: "date",
@@ -1048,6 +1063,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const termSet = new Set();
       const years = new Set();
       const projects = new Set(CUSTOM_PROJECTS);
+      const statuses = new Set();
 
       RAW_DATA.forEach((r) => {
         if (r.term && !termSet.has(r.term)) {
@@ -1056,6 +1072,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         }
         if (r.year) years.add(r.year);
         if (r.project) projects.add(r.project);
+        if (r.status) statuses.add(r.status);
+      });
+
+      const statusSelect = document.getElementById("statusFilter");
+      Array.from(statuses).forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        statusSelect.appendChild(opt);
+      });
+      statusSelect.addEventListener("change", (e) => {
+        state.status = e.target.value;
+        state.page = 1;
+        render();
       });
 
       const termSelect = document.getElementById("termFilter");
@@ -1155,6 +1185,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         state.endDate = "";
         state.project = "ALL";
         state.txType = "ALL";
+        state.status = "ALL";
         state.search = "";
         state.page = 1;
 
@@ -1164,6 +1195,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         document.getElementById("endDate").value = "";
         projectSelect.value = "ALL";
         document.getElementById("txTypeFilter").value = "ALL";
+        document.getElementById("statusFilter").value = "ALL";
         document.getElementById("searchInput").value = "";
         syncProjectPills();
         render();
@@ -1236,6 +1268,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         if (state.startDate && r.date && r.date < state.startDate) return false;
         if (state.endDate && r.date && r.date > state.endDate) return false;
         if (state.project !== "ALL" && r.project !== state.project) return false;
+        if (state.status !== "ALL" && r.status !== state.status) return false;
 
         if (state.txType === "OPERATIONAL") {
           if (r.txType === "transfer" || r.txType === "opening") return false;
@@ -1550,7 +1583,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       const tbody = document.getElementById("txBody");
       if (!pageRows.length) {
-        const cols = state.showNotes ? 11 : 10;
+        const cols = state.showNotes ? 12 : 11;
         tbody.innerHTML = `<tr><td colspan="${cols}" class="empty-state">找不到符合篩選條件的交易紀錄</td></tr>`;
         return;
       }
@@ -1572,8 +1605,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           }
 
           const tagClass = r.txType === "transfer" ? "tag tag-transfer" : "tag";
+          const statusStyle = r.status.includes("NotDone")
+            ? "background:var(--red-soft); color:var(--red);"
+            : "background:var(--green-soft); color:var(--green);";
           return `
             <tr>
+              <td style="white-space:nowrap;"><span class="tag" style="${statusStyle}">${escapeHtml(r.status || "-")}</span></td>
               <td style="white-space:nowrap;">${escapeHtml(r.date)}</td>
               <td><span class="tag tag-term">${escapeHtml(r.term)}</span></td>
               <td><span class="${tagClass}">${escapeHtml(r.project)}</span></td>
@@ -1601,12 +1638,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     function exportFilteredCsv() {
       const rows = getFilteredData();
-      const headers = ["日期", "屆別", "專案類別", "項目", "金流方式", "負責人", "對象", "收入", "支出", "現鈔結餘", "帳戶結餘", "總結餘"];
+      const headers = ["狀態", "日期", "屆別", "專案類別", "項目", "金流方式", "負責人", "對象", "收入", "支出", "現鈔結餘", "帳戶結餘", "總結餘"];
       if (state.showNotes) headers.push("備註");
       const csvLines = [headers.join(",")];
       rows.forEach((r) => {
         const rawVals = [
-          r.date, r.term, r.project, r.item, r.method, r.person, r.counterparty,
+          r.status, r.date, r.term, r.project, r.item, r.method, r.person, r.counterparty,
           r.income, r.expense, r.cashBalance, r.acctBalance, r.totalBalance,
         ];
         if (state.showNotes) rawVals.push(r.note);
